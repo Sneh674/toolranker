@@ -1,0 +1,15 @@
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4
+rank_bm25==0.2.2
+networkx>=3.2
+lightgbm>=4.3
+sentence-transformers>=3.0
+torch>=2.2            # CPU build is fine for the demo
+faiss-cpu>=1.8        # optional; numpy dot product is enough for ~2,000 tools
+gradio>=4.40
+mcp>=1.2,<2        # MCP Python SDK v1 (FastMCP); v2 renamed the API
+openai>=1.40          # client for the vLLM OpenAI-compatible server (enrichment, judge)
+tqdm
+pytest

@@ -1,0 +1,10 @@
+# Replace @memberA/@memberB/@memberC with GitHub usernames. Owners are auto-requested as reviewers.
+/toolscout/schemas.py   @memberA @memberB @memberC
+/scripts/               @memberA
+/toolscout/eval/        @memberA
+/toolscout/retrieval/   @memberB
+/toolscout/ltr/         @memberB
+/toolscout/pipeline.py  @memberB
+/toolscout/graph/       @memberC
+/toolscout/serve/       @memberC
+/toolscout/demo/        @memberC

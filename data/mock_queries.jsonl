@@ -1,0 +1,14 @@
+{"qid": "m01", "text": "email the meeting notes to Priya", "history": [], "split": "test", "source": "mock"}
+{"qid": "m02", "text": "what's the weather in Austin this weekend", "history": [], "split": "test", "source": "mock"}
+{"qid": "m03", "text": "save the text of this pdf to a file", "history": ["pdf.pdf_to_text"], "split": "test", "source": "mock"}
+{"qid": "m04", "text": "schedule a meeting with Sam and send him an invite email", "history": [], "split": "dev", "source": "mock"}
+{"qid": "m05", "text": "convert 250 USD to EUR and add it to my expense sheet", "history": [], "split": "dev", "source": "mock"}
+{"qid": "m06", "text": "find news about AI and post a summary to slack", "history": [], "split": "dev", "source": "mock"}
+{"qid": "m07", "text": "mail the quarterly report to my manager", "history": [], "split": "train", "source": "mock"}
+{"qid": "m08", "text": "look up Raj's email and send him the slides", "history": [], "split": "train", "source": "mock"}
+{"qid": "m09", "text": "read my standup notes and post them in slack", "history": [], "split": "train", "source": "mock"}
+{"qid": "m10", "text": "plot my budget spreadsheet totals", "history": [], "split": "train", "source": "mock"}
+{"qid": "m11", "text": "download a web page and save it to disk", "history": [], "split": "train", "source": "mock"}
+{"qid": "m12", "text": "how do I drive to 500 Main St", "history": [], "split": "train", "source": "mock"}
+{"qid": "m13", "text": "extract text from the invoice pdf and translate it to Spanish", "history": [], "split": "train", "source": "mock"}
+{"qid": "m14", "text": "search github for the bug and open an issue", "history": [], "split": "train", "source": "mock"}

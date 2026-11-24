@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+artifacts/
+models/
+data/raw/
+*.npy
+.env
+.DS_Store
+# large or regenerable outputs
+runs/**/*.run
+runs/**/per_query.csv
+*.log
+vllm_*.log
+.pytest_cache/
+.cache/
+data/human_*.csv

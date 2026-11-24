@@ -1,0 +1,5 @@
+{"qid": "m07", "success": true, "calls": ["filesystem.read_file", "contacts.contacts_lookup", "gmail.send_email"]}
+{"qid": "m08", "success": true, "calls": ["contacts.contacts_lookup", "gmail.send_email"]}
+{"qid": "m09", "success": true, "calls": ["notes.get_note", "slack.send_message"]}
+{"qid": "m11", "success": true, "calls": ["web.fetch_url", "filesystem.write_file"]}
+{"qid": "m13", "success": true, "calls": ["pdf.pdf_to_text", "translate.translate_text"]}
