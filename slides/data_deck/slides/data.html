@@ -1,0 +1,18 @@
+<section id="data" data-transition="fade">
+<p class="eyebrow">4 · Data</p>
+<h2>2,008 real tools, and test tasks the model never sees</h2>
+<div class="tiles">
+<div class="tile rise" style="--i:0"><p class="num">2,008</p><p class="lbl">tools: 525 LiveMCPBench + 1,483 ToolBench</p></div>
+<div class="tile rise" style="--i:1"><p class="num">377</p><p class="lbl">services (MCP servers and APIs)</p></div>
+<div class="tile rise" style="--i:2"><p class="num">439</p><p class="lbl">tasks across train, dev and test</p></div>
+<div class="tile rise" style="--i:3"><p class="num">2.4</p><p class="lbl">correct tools per task (mean; max 7)</p></div>
+</div>
+<table>
+<tr><th style="width:14%">Split</th><th style="width:36%">Source</th><th style="width:16%">Tasks</th><th style="width:34%">Used for</th></tr>
+<tr><td>Train</td><td>ToolBench</td><td>326</td><td>Learning the ranker; co-usage graph</td></tr>
+<tr><td>Dev</td><td>30 LiveMCPBench + 18 ToolBench</td><td>48</td><td>Choosing settings</td></tr>
+<tr><td>Test</td><td>LiveMCPBench</td><td>65 (64 labelled)</td><td>Final scores only</td></tr>
+</table>
+<p class="rule"><b>Leakage rule:</b> test tasks never enter the co-usage graph or ranker training.</p>
+<aside>The catalog has 2,008 real tools: all 525 LiveMCPBench MCP tools plus 1,483 sampled ToolBench APIs, from 377 services. Training uses 326 ToolBench tasks, dev mixes both sources, and the 65 LiveMCPBench tasks are held out as the test set. One test task's tools are not in the catalog, so 64 are scored. A task needs 2.4 tools on average. The key rule: test tasks never touch the co-usage graph or the ranker’s training, so the test score is honest. ToolBench came from a Hugging Face mirror because the official download links were down.</aside>
+</section>

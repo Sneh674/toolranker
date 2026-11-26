@@ -1,0 +1,15 @@
+<section id="existing" class="alt" data-transition="fade">
+<p class="eyebrow">3 · Existing systems and their limits</p>
+<h2>Today’s tool retrievers rely on one signal</h2>
+<table>
+<tr><th style="width:26%">System</th><th style="width:40%">How it finds tools</th><th style="width:34%">What is missing</th></tr>
+<tr><td>Tool search built into agent clients</td><td>Details not published</td><td>Can’t be compared or reproduced</td></tr>
+<tr><td>ToolLLM retriever (Qin et al., 2023)</td><td>Dense retriever (BERT) fine-tuned on ToolBench</td><td>One signal; no reranking, no co-usage</td></tr>
+<tr><td>Gorilla (Patil et al., 2023)</td><td>BM25 or GPT-Index retrieval, passed into the prompt</td><td>Retrieval not learned or combined</td></tr>
+<tr><td>LiveMCPBench agent (Mo et al., 2025)</td><td>The agent searches MCP tools itself during the task</td><td>Retrieval errors cause 50% of failures</td></tr>
+<tr><td>ToolRet benchmark (Shi et al., 2025)</td><td>Tests standard search models on tool retrieval</td><td>Finds general search models do poorly on tools</td></tr>
+<tr class="gap-row"><td><b>ToolScout</b></td><td>Words + meaning + cross-encoder + co-usage, combined by a learned ranker</td><td>Open code, with a per-component ablation</td></tr>
+</table>
+<p class="footer">ToolLLM arXiv 2307.16789 · Gorilla arXiv 2305.15334 · LiveMCPBench arXiv 2508.01780 · ToolRet arXiv 2503.01763</p>
+<aside>Existing approaches each use one way of finding tools. ToolLLM trains a single dense retriever on ToolBench. Gorilla passes BM25 or GPT-Index results into the prompt. In LiveMCPBench the agent searches for tools itself, and that is where half its failures come from. The ToolRet benchmark shows that general-purpose search models do poorly on tools. What is missing is combining several signals, word match, meaning, a careful reader, and which tools are used together, with a learned ranker, and an open ablation that shows what each part adds. That is ToolScout.</aside>
+</section>

@@ -1,0 +1,13 @@
+<section id="enrichment" class="alt" data-transition="fade">
+<p class="eyebrow">4 · Data: enrichment</p>
+<h2>Describing each tool the way people ask for it</h2>
+<div class="two">
+<div class="col">
+<div class="card rise" style="--i:0"><p class="tag">Original description</p><p class="body">“Get a museum object by its ID, from the Metropolitan Museum of Art Collection”</p></div>
+<div class="card rise" style="--i:1"><p class="tag">+ 8 example requests written by Qwen3-4B</p><p class="body">“Can you find the painting ‘Starry Night’ and give me a photo of it?”</p><p class="body">“Tell me about the Statue of Liberty and show me a picture of it.”</p><p class="muted">Average text per tool: 23 → 107 words</p></div>
+</div>
+<img class="chart rise" style="--i:2" src="/_blob/e0e81eb0a3bbdae59d541ab40aab41b1" alt="Bar chart of test nDCG@10 before and after enrichment: BM25 0.257 to 0.371, dense 0.265 to 0.363, RRF 0.285 to 0.404, RRF plus cross-encoder 0.290 to 0.415, full LambdaMART 0.352 to 0.441">
+</div>
+<p class="footer">met_museum.get_museum_object. A test task asks: “find the painting ‘Corridor in the Asylum’ and give me some background information”.</p>
+<aside>Tool descriptions are short and written by developers, while tasks are written by users. So for every tool, a local Qwen3-4B model wrote eight example requests in a user’s words, and we index those alongside the description. This Met Museum tool only says “get an object by its ID”, but its examples talk about finding paintings, which is how a real test task is phrased. Enrichment raised test nDCG@10 by 24 to 44 percent for every configuration. It is the largest single gain in the project.</aside>
+</section>
