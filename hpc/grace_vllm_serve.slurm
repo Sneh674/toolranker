@@ -6,6 +6,7 @@
 #SBATCH --gres=gpu:a100:1
 #SBATCH --time=02:00:00
 #SBATCH --mem=64G
+#SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
 #SBATCH --output=/scratch/user/rahin1301/vllm_%j.log
 
