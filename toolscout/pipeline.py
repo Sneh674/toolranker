@@ -50,10 +50,21 @@ class ToolScout:
         graph = graph or self.graph
         history = [h for h in history if h in self.pos]
         enrich = "enrich" not in disabled
-        s = {
-            "bm25": self.bm25_raw.scores(task), "bm25_enriched": self.bm25_enr.scores(task),
-            "dense": self.dense_raw.scores(task), "dense_enriched": self.dense_enr.scores(task),
-        }
+        # Score only what this config uses, so ms/query is honest per config. LambdaMART reads every
+        # stage-1 score as a feature, so all of them are computed when it is on; the linear ranker
+        # (ltr off) needs only the fused lists.
+        all_scores = "ltr" not in disabled
+        fns = {"bm25": self.bm25_raw.scores, "bm25_enriched": self.bm25_enr.scores,
+               "dense": self.dense_raw.scores, "dense_enriched": self.dense_enr.scores}
+        need = set()
+        for r in ("bm25", "dense"):
+            if r not in disabled:
+                need.add(f"{r}_enriched" if enrich else r)
+                if all_scores:
+                    need.add(r)
+                    if enrich:
+                        need.add(f"{r}_enriched")
+        s = {k: fns[k](task) for k in need}
         lists = []
         if "bm25" not in disabled:
             lists.append(s["bm25_enriched" if enrich else "bm25"])
@@ -70,12 +81,8 @@ class ToolScout:
         cands = []
         for i in cand:
             f = {k: 0.0 for k in FEATURES}
-            if "bm25" not in disabled:
-                f["bm25"] = float(s["bm25"][i])
-                f["bm25_enriched"] = float(s["bm25_enriched"][i]) if enrich else 0.0
-            if "dense" not in disabled:
-                f["dense"] = float(s["dense"][i])
-                f["dense_enriched"] = float(s["dense_enriched"][i]) if enrich else 0.0
+            for k, v in s.items():
+                f[k] = float(v[i])
             f["rrf"] = float(fused[i])
             cands.append(Candidate(self.ids[i], f))
         # stage 2: cross-encoder on the top K_RERANK by RRF
