@@ -11,5 +11,6 @@ faiss-cpu>=1.8        # optional; numpy dot product is enough for ~2,000 tools
 gradio>=4.40
 mcp>=1.2,<2        # MCP Python SDK v1 (FastMCP); v2 renamed the API
 openai>=1.40          # client for the vLLM OpenAI-compatible server (enrichment, judge)
+matplotlib>=3.8   # slide charts (scripts/plot_*.py)
 tqdm
 pytest
