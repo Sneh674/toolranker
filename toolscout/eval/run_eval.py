@@ -4,25 +4,11 @@ python -m toolscout.eval.run_eval runs/real/test/*.run --baseline rrf --split te
 """
 import argparse
 from pathlib import Path
-import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
 from .. import config
 from ..io import load_run, load_qrels, load_queries
 from .metrics import per_query, METRICS
-
-
-CI_METRIC = "nDCG@10"   # the metric whose 95% bootstrap interval is shown in results.md
-
-
-def bootstrap_ci(values, n_boot=2000, alpha=0.05, seed=0):
-    """Percentile bootstrap over queries: (low, high) bounds of the mean."""
-    v = np.asarray(values, dtype=float)
-    if len(v) == 0:
-        return float("nan"), float("nan")
-    idx = np.random.default_rng(seed).integers(0, len(v), size=(n_boot, len(v)))
-    means = v[idx].mean(axis=1)
-    return float(np.quantile(means, alpha / 2)), float(np.quantile(means, 1 - alpha / 2))
 
 
 def evaluate(run_paths, split=None, baseline=None, qrels_path=config.QRELS):
@@ -36,7 +22,6 @@ def evaluate(run_paths, split=None, baseline=None, qrels_path=config.QRELS):
         row = {"method": name, "n": len(qrels)}
         for m in METRICS:
             row[m] = sum(res[m].values()) / max(len(res[m]), 1)
-            row[m + "_lo"], row[m + "_hi"] = bootstrap_ci([res[m].get(q, 0.0) for q in qrels])
             if baseline and name != baseline and baseline in per:
                 a = [res[m][q] for q in qrels]
                 b = [per[baseline][m][q] for q in qrels]
@@ -53,10 +38,6 @@ def evaluate(run_paths, split=None, baseline=None, qrels_path=config.QRELS):
 def to_markdown(df):
     cols = ["method", "n"] + list(METRICS) + (["ms/query"] if "ms/query" in df else [])
     out = df[cols].copy()
-    if CI_METRIC + "_lo" in df:
-        at = out.columns.get_loc(CI_METRIC) + 1
-        out.insert(at, f"{CI_METRIC} 95% CI",
-                   [f"[{lo:.3f}, {hi:.3f}]" for lo, hi in zip(df[CI_METRIC + "_lo"], df[CI_METRIC + "_hi"])])
     for m in METRICS:
         if m + "_p" in df:
             out[m] = [f"{v:.3f}{'*' if (p == p and p < 0.05) else ''}" for v, p in zip(df[m], df[m + "_p"])]

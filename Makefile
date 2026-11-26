@@ -15,10 +15,8 @@ ablation:         ## run every config on dev and test, write runs/ and results t
 	python -m toolscout.experiments --split dev
 	python -m toolscout.experiments --split test
 
-ltr:              ## train LambdaMART on train, tune on dev; then the two ablation models (fair full_minus_* rows)
+ltr:              ## train LambdaMART on train, tune on dev
 	python -m toolscout.ltr.train_lambdamart
-	python -m toolscout.ltr.train_lambdamart --reuse --drop ce
-	python -m toolscout.ltr.train_lambdamart --reuse --drop graph
 
 demo:
 	python -m toolscout.demo.app
