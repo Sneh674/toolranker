@@ -9,6 +9,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --output=/scratch/user/rahin1301/build_%j.log
 
+module load WebProxy                               # compute nodes have no direct internet
 S=/scratch/user/rahin1301
 export SINGULARITY_CACHEDIR=$S/apptainer_cache
 export SINGULARITY_TMPDIR=${TMPDIR:-/tmp}
