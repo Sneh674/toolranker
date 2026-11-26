@@ -23,10 +23,10 @@ Task: {task}
 Candidate tool: {name} (server: {server})
 Description: {description}
 
-How relevant is this tool to completing the task?
-2 = the agent needs this tool (or it is one of the best choices for a required step)
-1 = could be used for a step, but a better tool likely exists
-0 = not useful for this task
+How relevant is this tool to completing the task? Be strict: most tasks need only 1 to 3 tools.
+2 = the tool directly performs a step the task cannot be completed without
+1 = the tool is related and could help, but it does not directly perform a required step
+0 = not useful for this task, including tools that only share a topic or keyword with it
 Answer with only the number."""
 
 LLM_QRELS = config.DATA / "qrels_llm.tsv"
@@ -44,7 +44,7 @@ def pool(a):
 
     def judge(p):
         t = tools[p[1]]
-        out = chat(PROMPT.format(task=text[p[0]], name=t.name, server=t.server, description=t.description[:800]),
+        out = chat(PROMPT.format(task=text[p[0]][:2000], name=t.name, server=t.server, description=t.description[:800]),
                    max_tokens=5, temperature=0)
         m = re.search(r"[012]", out)
         return int(m.group()) if m else 0

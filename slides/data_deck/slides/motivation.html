@@ -1,0 +1,17 @@
+<section id="motivation" class="dark" data-transition="fade">
+<p class="eyebrow">2 · What ToolScout does and why</p>
+<h2>Agents fail most often by picking the wrong tools</h2>
+<div class="hero">
+<div class="rise" style="--i:1">
+<p class="big">50%</p>
+<p class="big-cap">of agent failures on LiveMCPBench are retrieval errors: the agent never found the right tool.</p>
+</div>
+<div class="points">
+<div class="point rise" style="--i:2"><h3>Too many tools</h3><p>Agents now reach thousands of MCP tools. Listing them all wastes context and invites wrong picks.</p></div>
+<div class="point rise" style="--i:3"><h3>ToolScout</h3><p>Task in, top-5 tools out, with a score breakdown and the tools usually needed next.</p></div>
+<div class="point rise" style="--i:4"><h3>Who benefits</h3><p>Any agent or MCP client: it calls <b>find_tools</b> instead of loading the whole catalog.</p></div>
+</div>
+</div>
+<p class="footer">Source: Mo et al., “LiveMCPBench: Can Agents Navigate an Ocean of MCP Tools?”, arXiv 2508.01780 (error analysis: retrieval 50%, tool 18%, query 13%, other 18%).</p>
+<aside>Agents today can connect to thousands of tools through MCP. The LiveMCPBench authors analysed why agents fail on their 95 tasks, and half of the failures were retrieval errors: the agent never found the tool it needed. ToolScout attacks exactly that step. Given a task, it returns the top five tools with a breakdown of why, plus tools that are usually needed next. Any agent can call it as one MCP tool, find_tools, instead of stuffing the whole catalog into its prompt.</aside>
+</section>

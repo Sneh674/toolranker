@@ -1,0 +1,68 @@
+:root {
+  --ink: #14213D;
+  --ink-soft: #4A5568;
+  --paper: #F7F5F0;
+  --paper-2: #ECE8DF;
+  --accent: #1F6FC9;
+  --accent-soft: #DCE8F7;
+  --night: #14213D;
+  --night-text: #F2EFE8;
+  --night-soft: #B9C4D6;
+}
+body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); }
+section { padding: 128px 128px 160px; background: var(--paper); counter-increment: page; display: flex; flex-direction: column; }
+section.alt { background: var(--paper-2); }
+section.dark { background: var(--night); color: var(--night-text); }
+
+h2 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 64px; font-weight: 600; line-height: 1.1; color: var(--ink); margin: 0 0 48px 0; }
+section.dark h2 { color: var(--night-text); }
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin: 0 0 16px 0; }
+section.dark .eyebrow { color: #7FB2EC; }
+.lead { font-size: 32px; line-height: 1.4; color: var(--ink-soft); margin: 0; }
+section.dark .lead { color: var(--night-soft); }
+
+.footer { position: absolute; left: 128px; bottom: 64px; width: 1664px; font-size: 24px; color: var(--ink-soft); margin: 0; }
+section.dark .footer { color: var(--night-soft); }
+
+/* motivation */
+.hero { display: flex; gap: 96px; align-items: center; flex: 1; }
+.big { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 240px; font-weight: 700; line-height: 1; color: #7FB2EC; margin: 0; }
+.big-cap { font-size: 32px; line-height: 1.35; color: var(--night-text); margin: 16px 0 0 0; width: 560px; }
+.points { display: flex; flex-direction: column; gap: 40px; flex: 1; }
+.point h3 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 44px; font-weight: 600; margin: 0 0 8px 0; color: var(--night-text); }
+.point p { font-size: 28px; line-height: 1.4; margin: 0; color: var(--night-soft); }
+
+/* tables */
+table { font-size: 28px; color: var(--ink); width: 100%; }
+th { text-align: left; color: var(--ink-soft); font-weight: 600; }
+.gap-row { background: var(--accent-soft); }
+
+/* data */
+.tiles { display: flex; gap: 32px; margin: 0 0 48px 0; }
+.tile { flex: 1; background: #FFFFFF; border-radius: 16px; padding: 32px; }
+.tile .num { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 72px; font-weight: 700; line-height: 1; color: var(--ink); margin: 0 0 12px 0; }
+.tile .lbl { font-size: 24px; line-height: 1.35; color: var(--ink-soft); margin: 0; }
+.rule { background: var(--ink); color: var(--night-text); border-radius: 16px; padding: 28px 36px; font-size: 28px; line-height: 1.4; margin: 32px 0 0 0; }
+.rule b { color: #9CC4F0; }
+
+/* enrichment */
+.two { display: flex; gap: 64px; flex: 1; }
+.col { flex: 1; display: flex; flex-direction: column; gap: 24px; }
+.card { background: #FFFFFF; border-radius: 16px; padding: 28px 32px; }
+.card .tag { font-size: 24px; font-weight: 600; color: var(--accent); margin: 0 0 8px 0; }
+.card .body { font-size: 26px; line-height: 1.4; color: var(--ink); margin: 0; }
+.card .muted { font-size: 24px; line-height: 1.4; color: var(--ink-soft); margin: 8px 0 0 0; }
+.chart { width: 860px; height: 442px; object-fit: contain; border-radius: 12px; background: #FFFFFF; }
+
+/* labels */
+.steps { display: flex; gap: 32px; flex: 1; }
+.step { flex: 1; background: #FFFFFF; border-radius: 16px; padding: 36px; display: flex; flex-direction: column; gap: 16px; }
+.step .k { font-size: 24px; font-weight: 600; color: var(--accent); margin: 0; }
+.step h3 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 40px; font-weight: 600; line-height: 1.15; margin: 0; color: var(--ink); }
+.step .stat { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 72px; font-weight: 700; line-height: 1; color: var(--accent); margin: 8px 0 0 0; }
+.step .txt { font-size: 26px; line-height: 1.4; color: var(--ink-soft); margin: 0; }
+.step.todo { background: transparent; border: 3px dashed #9AA5B8; }
+
+/* motion */
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+.rise { animation: rise 500ms ease-out both; animation-delay: calc(var(--i, 0) * 120ms); }

@@ -1,0 +1,26 @@
+<section id="labels" data-transition="fade">
+<p class="eyebrow">4 · Data: labels</p>
+<h2>Where the answer key comes from, and how we checked it</h2>
+<div class="steps">
+<div class="step rise" style="--i:0">
+<p class="k">1 · Answer key</p>
+<h3>LiveMCPBench’s own tool annotations</h3>
+<p class="stat">251 / 256</p>
+<p class="txt">annotated tool names matched our catalog. Unique match: required (grade 2). Name on several servers: useful (grade 1) each.</p>
+</div>
+<div class="step rise" style="--i:1">
+<p class="k">2 · LLM cross-check</p>
+<h3>Qwen3-8B on TAMU HPC graded 2,418 pooled pairs</h3>
+<p class="stat">84%</p>
+<p class="txt">of the answer-key tools it saw were graded relevant (92 of 109). It is lenient: about 8 “required” tools per task.</p>
+</div>
+<div class="step todo rise" style="--i:2">
+<p class="k">3 · Human check</p>
+<h3>Two of us label 347 pairs independently</h3>
+<p class="stat">κ = [__]</p>
+<p class="txt">human vs human, and human vs LLM: [__]. Shows whether the LLM grades can be trusted.</p>
+</div>
+</div>
+<p class="footer">All reported scores use the LiveMCPBench answer key. The LLM labels are a quality check only.</p>
+<aside>The test answer key comes from LiveMCPBench’s own annotations of which tools each task uses. 251 of the 256 annotated names matched a tool in our catalog. To check that key, we pooled the top 20 tools from four of our search methods for every test task, 2,418 pairs, and had Qwen3-8B on the TAMU GPU cluster grade each one. It agreed with 84 percent of the answer-key tools it saw, but it was lenient. Two of us then labelled 347 of those pairs by hand. Kappa tells us how well we agree with each other, and with the LLM. Our reported scores still use the original answer key.</aside>
+</section>
