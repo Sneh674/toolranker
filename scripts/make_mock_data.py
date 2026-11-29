@@ -55,13 +55,17 @@ Q = [  # (qid, text, history, split, {tool: grade})
 ]
 queries = [dict(qid=q, text=t, history=h, split=s, source="mock") for q, t, h, s, _ in Q]
 qrels = {q: g for q, _, _, _, g in Q}
-# mock agent trajectories (ordered tool calls of successful runs) for next-tool signals
+# mock agent trajectories (ordered tool calls) for next-tool signals. call_ok = per-call outcome:
+# m10 failed as a task, but its read_range call worked, so read_range still enters the graph;
+# m12 failed with no per-call outcomes, so it adds nothing (and nothing becomes a negative).
 traj = [
  {"qid": "m07", "success": True, "calls": ["filesystem.read_file", "contacts.contacts_lookup", "gmail.send_email"]},
  {"qid": "m08", "success": True, "calls": ["contacts.contacts_lookup", "gmail.send_email"]},
  {"qid": "m09", "success": True, "calls": ["notes.get_note", "slack.send_message"]},
  {"qid": "m11", "success": True, "calls": ["web.fetch_url", "filesystem.write_file"]},
  {"qid": "m13", "success": True, "calls": ["pdf.pdf_to_text", "translate.translate_text"]},
+ {"qid": "m10", "success": False, "calls": ["sheets.read_range", "images.generate_chart"], "call_ok": [True, False]},
+ {"qid": "m12", "success": False, "calls": ["maps.geocode"]},
 ]
 write_jsonl(tools, "data/mock_tools.jsonl")
 write_jsonl(queries, "data/mock_queries.jsonl")

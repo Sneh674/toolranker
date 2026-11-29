@@ -3,3 +3,5 @@
 {"qid": "m09", "success": true, "calls": ["notes.get_note", "slack.send_message"]}
 {"qid": "m11", "success": true, "calls": ["web.fetch_url", "filesystem.write_file"]}
 {"qid": "m13", "success": true, "calls": ["pdf.pdf_to_text", "translate.translate_text"]}
+{"qid": "m10", "success": false, "calls": ["sheets.read_range", "images.generate_chart"], "call_ok": [true, false]}
+{"qid": "m12", "success": false, "calls": ["maps.geocode"]}

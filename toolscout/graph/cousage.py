@@ -1,9 +1,20 @@
 """Member C. Co-usage graph, PageRank, item-based CF and next-tool recommendation.
 
-Edges come ONLY from train-split data (leakage rule):
-  * qrels of train queries: tools relevant to the same query co-occur (undirected)
-  * agent trajectories of successful runs: consecutive calls a->b (directed, for next-tool)
+Edges come only from labelled data that never includes the query being scored (leakage rule):
+  * qrels of the graph's queries: tools relevant to the same query co-occur (undirected)
+  * agent trajectories: tool calls that returned a usable result (per-call outcome `call_ok`, or every call
+    of a successful run when `call_ok` is missing) co-occur, and consecutive usable calls a->b give
+    directed "next tool" edges. Calls of a failed run are still used when they succeeded on their own.
+    Unused tools and failed calls are never turned into negatives: they simply add nothing.
+
+Two graph modes (GraphProvider):
+  * "train"    (old behaviour): train-split labels only. It has NO LiveMCPBench tools.
+  * "crossfit": train labels + LiveMCPBench dev/test task labels with K-fold cross-fitting: the graph used
+    for a query never contains that query's own labels (nor those of its fold).
+
+Trajectory record: {"qid", "success", "calls": [tool_id, ...], optionally "call_ok": [bool, ...]}
 """
+import zlib
 import math
 import pickle
 from collections import Counter, defaultdict
@@ -77,21 +88,75 @@ class CoUsageGraph:
                 "directed_transitions": len(self.trans)}
 
 
-def build(split="train", exclude_qids=()):
+def usable_calls(traj):
+    """Tool calls of one trajectory that returned a usable result, in call order."""
+    calls, ok = traj.get("calls", []), traj.get("call_ok")
+    if ok is None:
+        return list(calls) if traj.get("success") else []
+    return [c for c, o in zip(calls, ok) if o]
+
+
+def build(split="train", exclude_qids=(), include_qids=(), qrels=None, trajectories=None):
+    """Graph from the labels of queries in `split` (None = no split) plus `include_qids`, minus
+    `exclude_qids`. `trajectories` defaults to config.TRAJECTORIES (if it exists); only trajectories of
+    included queries are used."""
     g = CoUsageGraph()
-    qrels = load_qrels(config.QRELS)
+    qrels = load_qrels(config.QRELS) if qrels is None else qrels
     exclude_qids = set(exclude_qids)
-    for q in load_queries(config.QUERIES, split):
-        if q.qid in exclude_qids:
+    allq = load_queries(config.QUERIES)
+    keep = {q.qid for q in allq if split is not None and q.split == split} | set(include_qids)
+    keep -= exclude_qids
+    for q in allq:
+        if q.qid not in keep:
             continue
         rel = [t for t, gr in qrels.get(q.qid, {}).items() if gr > 0]
         g.add_set(rel + q.history)
-    if config.TRAJECTORIES.exists():
-        train_ids = {q.qid for q in load_queries(config.QUERIES, split)} - exclude_qids
-        for t in read_jsonl(config.TRAJECTORIES):
-            if t.get("success") and t.get("qid") in train_ids:
-                g.add_sequence(t["calls"])
+    if trajectories is None and config.TRAJECTORIES.exists():
+        trajectories = read_jsonl(config.TRAJECTORIES)
+    for t in trajectories or []:
+        if t.get("qid") in keep:
+            calls = usable_calls(t)
+            if calls:
+                g.add_sequence(calls)
     return g.finalize()
+
+
+def fold_of(qid, n_folds=None):
+    """Deterministic fold of a query (crc32 of its id), independent of which other queries exist."""
+    return zlib.crc32(qid.encode()) % (n_folds or config.N_FOLDS)
+
+
+class GraphProvider:
+    """graph_for(qid) returns a graph that does not contain the labels of qid's fold.
+
+    The pool is the set of labelled queries the graph may learn from: train queries, plus (mode
+    "crossfit") LiveMCPBench dev/test tasks. A pool query in fold f gets the graph of pool minus fold f;
+    a query outside the pool gets the graph of the whole pool."""
+
+    def __init__(self, mode="train", n_folds=None, qrels=None, trajectories=None):
+        assert mode in ("train", "crossfit"), mode
+        self.mode, self.n = mode, n_folds or config.N_FOLDS
+        self.qrels = load_qrels(config.QRELS) if qrels is None else qrels
+        self.traj = trajectories
+        qs = load_queries(config.QUERIES)
+        self.pool = {q.qid for q in qs if q.split == "train" and q.qid in self.qrels}
+        if mode == "crossfit":
+            self.pool |= {q.qid for q in qs if q.source == "livemcpbench" and q.split in ("dev", "test")
+                          and q.qid in self.qrels}
+        self._cache = {}
+
+    def _graph(self, fold):
+        if fold not in self._cache:
+            out = {q for q in self.pool if fold is not None and fold_of(q, self.n) == fold}
+            self._cache[fold] = build(None, include_qids=self.pool - out, qrels=self.qrels,
+                                      trajectories=self.traj)
+        return self._cache[fold]
+
+    def graph_for(self, qid):
+        return self._graph(fold_of(qid, self.n) if qid in self.pool else None)
+
+    def full(self):
+        return self._graph(None)
 
 
 def load_or_build():
@@ -110,3 +175,14 @@ class ZeroGraphSignals:
 
     def next_tools(self, history, k=5, exclude=()):
         return []
+
+
+def trajectory_judgments(trajectories):
+    """Turn agent trajectories into judgments {qid: {tool_id: 2}}: every call that returned a usable result
+    is grade 2. Nothing else is judged: tools the agent did not use, calls that failed and the tools of
+    failed runs stay UNKNOWN (absent), never grade 0."""
+    out = {}
+    for t in trajectories:
+        for c in usable_calls(t):
+            out.setdefault(t["qid"], {})[c] = 2
+    return out
