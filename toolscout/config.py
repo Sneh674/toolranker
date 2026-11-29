@@ -9,7 +9,9 @@ PREFIX = "mock_" if DATASET == "mock" else ""
 
 TOOLS = DATA / f"{PREFIX}tools.jsonl"            # enriched field filled by scripts/enrich.py
 QUERIES = DATA / f"{PREFIX}queries.jsonl"
-QRELS = DATA / f"{PREFIX}qrels.tsv"
+QRELS = DATA / f"{PREFIX}qrels.tsv"                  # annotation labels (positives); default for eval
+QRELS_LLM = DATA / f"{PREFIX}qrels_llm.tsv"          # LLM-judge grades 0/1/2 (scripts/judge.py pool)
+QRELS_GRADED = DATA / f"{PREFIX}qrels_graded.tsv"    # annotation + LLM fill-in, KEEPS grade 0 (judged negative)
 TRAJECTORIES = DATA / f"{PREFIX}trajectories.jsonl"   # optional: logged agent tool sequences
 
 ART = ROOT / "artifacts" / DATASET                # indexes, graph, embeddings (git-ignored)
@@ -28,3 +30,8 @@ K_FIRST = 100     # per retriever
 K_CANDIDATES = 50 # after RRF, fed to features / LambdaMART
 K_RERANK = 20     # cross-encoder only scores the top 20 (CPU latency)
 RRF_K = 60
+AGENT_K = 5       # number of tools an agent is given; R@AGENT_K / AllFound@AGENT_K are the headline metrics
+
+# LambdaMART training: weight of candidates with no judgment ("unknown") vs judged pairs (1.0)
+UNKNOWN_WEIGHT = float(os.environ.get("TS_UNKNOWN_WEIGHT", "0.3"))
+N_FOLDS = 5       # out-of-fold / cross-fitting folds for graph features

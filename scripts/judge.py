@@ -3,7 +3,8 @@
 1) pool + judge:   python scripts/judge.py pool --split test --runs bm25_enriched dense_enriched rrf rrf_ce --depth 20
 2) human sheet:    python scripts/judge.py sheet --split test --n 20 --out data/human_A.csv   (each labeller gets a copy)
 3) agreement:      python scripts/judge.py kappa data/human_A.csv data/human_B.csv
-4) merge:          python scripts/judge.py merge --human data/human_A.csv data/human_B.csv
+4) merge:          python scripts/judge.py merge --human data/human_A.csv data/human_B.csv  (-> data/qrels_graded.tsv, keeps 0s)
+   no human files:  python scripts/merge_qrels.py   (annotation + LLM -> data/qrels_graded.tsv)
 Grades: 2 = required for the task, 1 = useful/alternative, 0 = not relevant.
 """
 import argparse
@@ -15,7 +16,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, "."); sys.path.insert(0, os.path.dirname(__file__))
 from toolscout import config
-from toolscout.io import load_queries, load_run, load_tools, load_qrels, write_qrels
+from toolscout.io import load_queries, load_run, load_tools, load_qrels, write_qrels, merge_judgments
 
 PROMPT = """An AI agent must complete this task using tools.
 Task: {task}
@@ -85,17 +86,29 @@ def kappa(a):
 
 
 def merge(a):
-    final = load_qrels(LLM_QRELS)
+    """Human-agreed grades override the LLM. Two outputs:
+    * data/qrels_graded.tsv: every judgment INCLUDING grade 0 (annotation > human > LLM, pair by pair)
+    * data/qrels.tsv: positives added for pairs the annotations do not cover (existing labels are kept;
+      before, a merged query's whole annotation dict was replaced and grade-0 judgments were dropped)."""
+    llm = load_qrels(LLM_QRELS)
     hs = [_read(p) for p in a.human]
+    human = {}
     for k in set().union(*hs):
         votes = [h[k] for h in hs if k in h]
         if len(set(votes)) == 1:                    # humans agree -> override LLM
-            final.setdefault(k[0], {})[k[1]] = votes[0]
+            human.setdefault(k[0], {})[k[1]] = votes[0]
     qrels = load_qrels(config.QRELS)
-    qrels.update({q: {t: g for t, g in d.items() if g > 0} for q, d in final.items()})
-    write_qrels(qrels, config.QRELS)
-    print(f"qrels.tsv now has {len(qrels)} queries")
-
+    graded = merge_judgments(qrels, llm, human)
+    write_qrels(graded, config.QRELS_GRADED)
+    n0 = sum(1 for d in graded.values() for g in d.values() if g == 0)
+    print(f"{config.QRELS_GRADED.name}: {len(graded)} queries, {n0} judged-0 pairs kept")
+    if a.update_qrels:
+        for q, d in graded.items():
+            for t, g in d.items():
+                if g > 0 and t not in qrels.get(q, {}):
+                    qrels.setdefault(q, {})[t] = g
+        write_qrels(qrels, config.QRELS)
+        print(f"qrels.tsv now has {len(qrels)} queries")
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
@@ -103,5 +116,6 @@ if __name__ == "__main__":
     p = sub.add_parser("sheet"); p.add_argument("--split", default="test"); p.add_argument("--n", type=int, default=20); p.add_argument("--out", required=True)
     p = sub.add_parser("kappa"); p.add_argument("files", nargs=2)
     p = sub.add_parser("merge"); p.add_argument("--human", nargs="+", required=True)
+    p.add_argument("--update-qrels", action="store_true", help="also add new positives to data/qrels.tsv")
     a = ap.parse_args()
     {"pool": pool, "sheet": sheet, "kappa": kappa, "merge": merge}[a.cmd](a)
