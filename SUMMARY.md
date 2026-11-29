@@ -132,3 +132,27 @@ The `data/tools.jsonl`, `data/queries.jsonl` and `data/qrels.tsv` committed here
 - Add agent trajectories, so that the graph has directed "next tool" edges (it has 0 now).
 - Hand-check about 20 test tasks to confirm the annotation-based labels, and report kappa as the plan asks.
 - Fill in the real GitHub usernames in `.github/CODEOWNERS`.
+
+## 7. Professor feedback changes (branch `prof-feedback`, 2026-11-28)
+
+Details, commands and full dev tables: [`docs/feedback-changes.md`](docs/feedback-changes.md). New outputs are in `runs/real/feedback/`. The test split was not re-run.
+
+- Labels now have three states: judged positive, judged 0, unknown. `data/qrels_graded.tsv` holds the annotation labels plus LLM grades, with grade 0 kept. Evaluation takes `--qrels annotation|graded`; annotation stays the default.
+- LambdaMART is trained with sample weights: 1.0 for judged pairs, 0.3 for unknown candidates.
+- The co-usage graph uses per-call trajectory outcomes. A cross-fitted graph (`--graph crossfit`) adds the LiveMCPBench task labels without leaking a query's own labels into its graph.
+- Tables now lead with R@5 and AllFound@5, with paired bootstrap 95% CIs next to the Wilcoxon p-value. Each run writes a mixed table and a LiveMCPBench-only table.
+- New ablations: `rrf_graph` and `--history first_gold`. Pagerank was removed from the hand-weighted linear score.
+- `scripts/run_agent.py` runs a simulated agent with all, static and ToolScout tool sets. It was smoke-tested on 3 tasks.
+
+Dev, LiveMCPBench only (n=30, annotation qrels), R@5 / AllFound@5 / nDCG@10:
+
+| method | train graph | crossfit graph |
+|---|---|---|
+| rrf | 0.444 / 0.300 / 0.454 | 0.444 / 0.300 / 0.454 |
+| rrf_graph | 0.444 / 0.300 / 0.454 | 0.456 / 0.300 / 0.459 |
+| rrf_ce | 0.444 / 0.300 / 0.474 | 0.444 / 0.300 / 0.474 |
+| rrf_ce_graph | 0.444 / 0.300 / 0.469 | 0.456 / 0.300 / 0.473 |
+| full_ltr | 0.471 / 0.367 / 0.463 | 0.397 / 0.267 / 0.417 |
+| full_minus_graph | 0.460 / 0.333 / 0.442 | 0.455 / 0.333 / 0.449 |
+
+None of these differences from `rrf` is significant (Wilcoxon p ≥ 0.05). With `--history first_gold`, the graph matters most: with the cross-fitted graph, `full_minus_graph` reaches 0.317 R@5 on LiveMCPBench, against 0.396 for `full_ltr` and 0.410 for `rrf`.
