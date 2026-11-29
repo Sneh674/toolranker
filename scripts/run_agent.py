@@ -70,7 +70,7 @@ def schemas(tools, compact=False):
             names = ",".join(p for p, _ in params)
             out.append({"type": "function", "function": {
                 "name": n, "description": t.description[:60] + (f" ({names})" if names else ""),
-                "parameters": {"type": "object"}}})
+                "parameters": {"type": "object", "properties": {}}}})
             continue
         props = {p: {"type": "string", "description": str(d)[:150]} for p, d in params}
         out.append({"type": "function", "function": {
