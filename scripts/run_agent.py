@@ -17,8 +17,9 @@ Outputs: data/trajectories_<setting>.jsonl (record format of graph/cousage.py: q
 call_ok, plus extras) and runs/<ds>/agent/summary.{csv,md}.
 LLM config is shared with scripts/llm.py: LLM_BASE_URL, LLM_MODEL, LLM_API_KEY. For Ollama:
   $env:LLM_BASE_URL='http://localhost:11434/v1'; $env:LLM_MODEL='qwen3:4b-instruct'; $env:LLM_API_KEY='ollama'
-Note: Ollama's default context window is small; the "all" setting then gets truncated. Records carry
-`context_truncated` when the server reports far fewer prompt tokens than the schemas need.
+Note: Ollama's default context window (4,096 tokens) is far smaller than the ~71k tokens of the 525 LiveMCPBench
+schemas, so Ollama rejects the "all" setting; such tasks are recorded with `error` / `context_exceeded`
+and count as failures. Use a server with a long context (e.g. vLLM on HPC) for that setting.
 """
 import argparse
 import json
@@ -153,7 +154,9 @@ def summarize(recs):
         "calls": g.calls.apply(lambda x: sum(map(len, x)) / len(x)),
         "call_ok": g.call_ok.apply(lambda x: sum(map(sum, x)) / max(sum(map(len, x)), 1)),
         "prompt_tokens": g.tokens_prompt.mean(), "completion_tokens": g.tokens_completion.mean(),
-        "latency_s": g.latency_s.mean(), "truncated": g.context_truncated.mean()}).reset_index()
+        "latency_s": g.latency_s.mean(), "schema_tokens_est": g.schema_tokens_est.mean(),
+        "context_exceeded": g.context_exceeded.mean(),
+        "errors": g.error.apply(lambda x: int((x != "").sum()))}).reset_index()
     return s
 
 
@@ -192,16 +195,21 @@ def main():
         traj = []
         for i, q in enumerate(tasks):
             sch, back = sets.get(s, q.text)
-            rec = run_task(client, MODEL, q, sch, back, a)
-            rec["success"], rec["judge_tokens"] = judge(client, MODEL, q, rec)
+            try:
+                rec = run_task(client, MODEL, q, sch, back, a)
+                rec["success"], rec["judge_tokens"] = judge(client, MODEL, q, rec)
+                rec["error"] = ""
+            except Exception as e:      # e.g. the server rejects a prompt larger than its context window
+                rec = dict(calls=[], call_ok=[], args=[], final="", tokens_prompt=0, tokens_completion=0,
+                           latency_s=0.0, success=False, judge_tokens=0, error=f"{type(e).__name__}: {str(e)[:300]}")
             req, offered = required(qrels[q.qid]), set(back.values())
             est = len(json.dumps(sch)) // 4
             rec.update(qid=q.qid, setting=s, n_offered=len(offered), offered=sorted(offered) if len(offered) <= 50 else [],
                        required=sorted(req), required_offered=req <= offered,
                        required_called=req <= {c for c, o in zip(rec["calls"], rec["call_ok"]) if o},
-                       context_truncated=bool(rec["tokens_prompt"]) and rec["tokens_prompt"] < 0.8 * est)
+                       schema_tokens_est=est, context_exceeded="context" in rec["error"].lower())
             traj.append(rec)
-            print(f"{s:<9} {i + 1}/{len(tasks)} {q.qid[:20]} success={rec['success']} calls={rec['calls']} "
+            print(f"{s:<9} {i + 1}/{len(tasks)} {q.qid[:20]} success={rec['success']} calls={rec['calls']} {rec['error']} "
                   f"tokens={rec['tokens_prompt']}+{rec['tokens_completion']} {rec['latency_s']}s")
         write_jsonl(traj, Path(a.traj_dir) / f"trajectories_{s}.jsonl")
         recs += traj
@@ -213,7 +221,8 @@ def main():
     (out / "summary.md").write_text(
         f"# Agent runs (simulated execution), split={a.split}, k={a.k}, model={MODEL}\n\n{head}{rows}\n"
         "success = LLM judge; required_offered/called = all grade-2 tools offered / called successfully; "
-        "truncated = share of tasks whose prompt exceeded the server context.\n", encoding="utf-8")
+        "context_exceeded = share of tasks the server rejected because the tool schemas did not fit its context "
+        "window; errors = tasks that failed with a server error (counted as failures).\n", encoding="utf-8")
     print(s.round(3).to_string(index=False))
 
 
