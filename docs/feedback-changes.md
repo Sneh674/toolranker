@@ -180,3 +180,55 @@ I ran `scripts/run_agent.py --n 3` against Ollama (`qwen3:4b-instruct`, 4,096-to
 - There are no real agent trajectories yet, so the trajectory code paths are covered only by mock tests.
 - `--judged-only` cannot train on the current data (see change 2). It becomes useful once judged negatives exist for training queries, for example LLM grades for train or dev.
 - Simulated execution: success is an LLM judge's opinion of the chosen calls. No real MCP server runs.
+
+## Follow-up: filling the gaps (2026-11-28, later)
+
+### 1. Judged negatives for training: LLM judge on the train candidates
+- `judge.py pool` takes `--source toolbench|livemcpbench|all` and `--workers`. It also skips pairs that are already judged, so it can be resumed.
+- Candidate lists come from `python -m toolscout.experiments --split train --only rrf rrf_ce --out runs/real/train`. On train, rrf reaches R@5 0.762 and rrf_ce 0.798.
+- `python scripts/judge.py pool --split train --source toolbench --runs rrf rrf_ce --depth 10 --workers 4` graded 3,370 pairs on Ollama `qwen3:4b-instruct`: 1,513 got grade 0, 646 grade 1 and 1,211 grade 2.
+- `scripts/merge_qrels.py` then rebuilt `data/qrels_graded.tsv`: 6,092 judged pairs, 3,069 of them grade 0.
+- **The LLM disagrees with "unknown = 0".** It graded the train candidates that ToolBench never labelled (2,741 pairs) as follows: 1,452 got 0 and 1,289 got 1 or 2 (795 of them grade 2). It also gave 61 of the 629 ToolBench positives a 0. Many ToolBench APIs are near-duplicates, and the 4B judge is lenient, so treat these grades as noisy.
+- **Note:** `train_lambdamart` reads its labels from `load_judgments()`, which is the graded file. From now on, retraining uses these LLM train labels unless the graded file is rebuilt without them. Annotation labels still win where both exist.
+
+LambdaMART retrained on them (train graph, no history). Dev, annotation qrels; cells give the value and the difference from `rrf` with its bootstrap CI:
+
+| model | dev subset | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|---|
+| annotation-only labels (`lambdamart.txt`) | all (48) | 0.555 (+0.026 [-0.030, +0.078]) | 0.417 (+0.062 [-0.021, +0.146]) | 0.554 (+0.023 [-0.015, +0.057]) |
+| + LLM train labels, weighted (`_llmtrain`) | all (48) | **0.570** (+0.041 [+0.005, +0.084]) | 0.417 (+0.062 [+0.000, +0.125]) | **0.567*** (+0.036 [+0.003, +0.068]) |
+| + LLM train labels, judged-only (`_llmtrain_judgedonly`) | all (48) | 0.124* | 0.021* | 0.149* |
+| annotation-only labels | LiveMCPBench (30) | 0.471 (+0.027 [-0.029, +0.088]) | 0.367 (+0.067 [+0.000, +0.167]) | 0.463 (+0.009 [-0.023, +0.042]) |
+| + LLM train labels, weighted | LiveMCPBench (30) | 0.469 (+0.024 [-0.015, +0.071]) | 0.333 (+0.033 [+0.000, +0.100]) | 0.485 (+0.031 [-0.011, +0.081]) |
+| + LLM train labels, judged-only | LiveMCPBench (30) | 0.033* | 0.000* | 0.055* |
+
+- The weighted model trained with LLM labels is the first configuration to beat `rrf` significantly on the mixed dev set: nDCG@10 p = 0.03, and the R@5 CI excludes 0. On LiveMCPBench alone the gain is not significant.
+- With this model, `full_minus_graph` scores the same as `full_ltr`, so the graph adds nothing to it.
+- **Judged-only training collapses.** Only each query's top 10 were judged, so the model learns from a biased slice of the candidates: most likely, inside the top 10 a low RRF score does not hurt much, so the model stops relying on it. At test time it ranks all 50 candidates and pulls up the tail. Keep the weighted setting; judged-only would need judgments over the full candidate list.
+
+### 2. Real (simulated) agent trajectories
+`scripts/run_agent.py --split dev --settings toolscout static` ran on the 30 LiveMCPBench dev tasks. Outputs are `data/agent_dev/`, `runs/real/agent/dev/summary.md` and `runs/real/agent/dev/run.log` (not committed: logs are ignored).
+
+| setting | success (judge) | required offered | required called | prompt tokens | latency (s) |
+|---|---|---|---|---|---|
+| toolscout (k=5) | 5/30 (0.167) | 0.367 | 0.233 | 3,211 | 16.5 |
+| static top-5 | 0/30 | 0.000 | 0.000 | 1,666 | 5.7 |
+
+The static subset is built from dev labels, so it is in-sample here; even so, it never covers a task.
+
+- **Graph input.** `data/trajectories.jsonl` holds the 30 ToolScout dev trajectories without `call_ok`, so only the 5 runs the judge marked successful count.
+  - In simulated mode `call_ok` only means the call was well-formed, not that it returned something usable, so it was dropped.
+  - The cross-fitted graph now has 8 directed transitions (before: 0). The train-only graph does not use these trajectories, because dev tasks are not in its pool.
+- **Effect on dev.** Rerunning the crossfit dev experiments gives exactly the same numbers (`runs/real/feedback/dev_crossfit_*_traj/`). Cross-fitting keeps each run out of its own query's graph, and the 4 successful queries share few tools with other queries. Trajectories need many more runs before they matter.
+- **Trajectory labels.** `scripts/traj_labels.py data/trajectories.jsonl --out data/qrels_traj.tsv` gives 12 grade-2 pairs for 4 queries. Only 4 of them are also annotation positives, so these are weak labels and are not merged into the graded file.
+
+### 3. "All tools" agent setting
+- `run_agent.py --compact` shortens each schema to a 60-character description plus the parameter names, with an empty parameter schema. That brings the 525 LiveMCPBench tools from about 71k to about 30k tokens.
+- Ollama's OpenAI endpoint cannot set the context size, so I created a model variant: `ollama create qwen3-4b-instruct-32k` with `PARAMETER num_ctx 32768`. It shares the same weights; remove it with `ollama rm qwen3-4b-instruct-32k`.
+- On the 3 smoke-test tasks (`runs/real/agent/compact_all/`), the agent picked tools from the right servers but never the exact required set. Results:
+  - success: 0/3
+  - about 103k prompt tokens per task (about 30k per turn), against about 3.2k with ToolScout
+  - 168 s per task, against 16.5 s for ToolScout on dev
+
+  Even this weaker "all tools" baseline costs about 30 times more tokens and 10 times more time than ToolScout.
+- A full run on all tasks takes about 3 minutes per task, so roughly 3 hours for the 65 test tasks.

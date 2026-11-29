@@ -156,3 +156,8 @@ Dev, LiveMCPBench only (n=30, annotation qrels), R@5 / AllFound@5 / nDCG@10:
 | full_minus_graph | 0.460 / 0.333 / 0.442 | 0.455 / 0.333 / 0.449 |
 
 None of these differences from `rrf` is significant (Wilcoxon p ≥ 0.05). With `--history first_gold`, the graph matters most: with the cross-fitted graph, `full_minus_graph` reaches 0.317 R@5 on LiveMCPBench, against 0.396 for `full_ltr` and 0.410 for `rrf`.
+
+Follow-up (see `docs/feedback-changes.md`, "Follow-up"):
+- The LLM judge graded the top 10 train candidates (3,370 pairs). Retraining LambdaMART on these labels with weighting gives dev (mixed, n=48) R@5 0.570 and nDCG@10 0.567. This is the first significant gain over `rrf` (p = 0.03); on the LiveMCPBench subset alone the gain is not significant. Judged-only training collapses.
+- 30 dev agent runs: ToolScout succeeds on 5/30 (LLM judge) and the static top-5 on 0/30.
+- With compact schemas, the all-525-tools agent costs about 30 times more tokens per task than ToolScout.
