@@ -13,7 +13,11 @@ from .retrieval.rerank import load_reranker
 from .graph.cousage import load_or_build, ZeroGraphSignals
 
 # Hand-set weights used when LambdaMART is off (or not trained yet). Features are z-scored per query.
-LINEAR_WEIGHTS = {"rrf": 1.0, "ce": 1.0, "cf_hist": 0.5, "cousage_top1": 0.3, "pagerank": 0.1}
+# pagerank is deliberately NOT in the linear combination: it is a query-independent popularity prior that is
+# only non-zero for tools the graph covers. With the train-only graph that is ToolBench tools, so on
+# LiveMCPBench queries it pushed irrelevant ToolBench tools up. The graph only enters the linear score
+# through query-dependent co-usage (cf_hist, cousage_top1); LambdaMART still sees pagerank as a feature.
+LINEAR_WEIGHTS = {"rrf": 1.0, "ce": 1.0, "cf_hist": 0.5, "cousage_top1": 0.3}
 
 
 def _z(x):
@@ -23,7 +27,7 @@ def _z(x):
 
 
 class ToolScout:
-    def __init__(self, reranker="auto", graph="auto", ltr="auto"):
+    def __init__(self, reranker="auto", graph="auto", ltr="auto", ltr_suffix=""):
         t0 = time.time()
         self.tools = load_tools(config.TOOLS)
         self.ids = [t.tool_id for t in self.tools]
@@ -37,11 +41,11 @@ class ToolScout:
         self.reranker = load_reranker() if reranker == "auto" else reranker
         self.graph = load_or_build() if graph == "auto" else graph
         self.ltr = None
-        mp = config.MODELS / "lambdamart.txt"
+        mp = config.MODELS / f"lambdamart{ltr_suffix}.txt"
         if ltr == "auto" and mp.exists():
             import lightgbm as lgb
             self.ltr = lgb.Booster(model_file=str(mp))
-            self.ltr_features = json.load(open(config.MODELS / "features.json"))
+            self.ltr_features = json.load(open(config.MODELS / f"features{ltr_suffix}.json"))
         print(f"[ToolScout] {len(self.tools)} tools loaded in {time.time()-t0:.1f}s "
               f"(reranker={'on' if self.reranker else 'off'}, ltr={'on' if self.ltr else 'off'})", file=sys.stderr)
 
@@ -111,8 +115,8 @@ class ToolScout:
             c.final_score = float(v)
         return sorted(cands, key=lambda c: -c.final_score)
 
-    def search(self, task, history=(), k=10, disabled=frozenset()):
-        return self.rank(self.candidates(task, history, disabled), disabled)[:k]
+    def search(self, task, history=(), k=10, disabled=frozenset(), graph=None):
+        return self.rank(self.candidates(task, history, disabled, graph=graph), disabled)[:k]
 
     # ---------- the public contract ----------
     def find_tools(self, task: str, history=(), k: int = 5, disabled=frozenset()) -> dict:
