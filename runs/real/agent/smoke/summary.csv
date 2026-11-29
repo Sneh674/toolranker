@@ -1,0 +1,4 @@
+setting,n,success,required_offered,required_called,tools_offered,calls,call_ok,prompt_tokens,completion_tokens,latency_s,schema_tokens_est,context_exceeded,errors
+static,3,0.0,0.0,0.0,5.0,2.0,1.0,2519.6666666666665,126.66666666666667,4.07,712.0,0.0,0
+toolscout,3,0.3333333333333333,0.3333333333333333,0.3333333333333333,5.0,3.0,1.0,3634.0,401.0,10.096666666666666,1151.0,0.0,0
+all,3,0.0,1.0,0.0,525.0,0.0,0.0,0.0,0.0,0.0,71057.0,1.0,3
