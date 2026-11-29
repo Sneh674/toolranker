@@ -57,14 +57,22 @@ def fn_name(tool_id, used):
     return name
 
 
-def schemas(tools):
-    """OpenAI function-calling schemas. Returns (schemas, {function name: tool_id})."""
+def schemas(tools, compact=False):
+    """OpenAI function-calling schemas. Returns (schemas, {function name: tool_id}).
+    compact: description cut to 60 characters plus the parameter names, empty parameter schema (a weaker
+    "all tools" baseline than the full schemas, but small enough for a ~32k context)."""
     used, out, back = set(), [], {}
     for t in tools:
         n = fn_name(t.tool_id, used)
         back[n] = t.tool_id
-        props = {p: {"type": "string", "description": str(d)[:150]}
-                 for p, d in (t.params.items() if isinstance(t.params, dict) else [])}
+        params = t.params.items() if isinstance(t.params, dict) else []
+        if compact:     # parameter names go in the description; the schema itself stays empty
+            names = ",".join(p for p, _ in params)
+            out.append({"type": "function", "function": {
+                "name": n, "description": t.description[:60] + (f" ({names})" if names else ""),
+                "parameters": {"type": "object"}}})
+            continue
+        props = {p: {"type": "string", "description": str(d)[:150]} for p, d in params}
         out.append({"type": "function", "function": {
             "name": n, "description": f"[{t.server}] {t.description[:400]}",
             "parameters": {"type": "object", "properties": props}}})
@@ -93,13 +101,13 @@ class ToolSets:
             from toolscout.pipeline import get_toolscout
             self.ts = get_toolscout()
         scope = [t for t in by_id.values() if a.all_scope == "catalog" or t.source == "livemcpbench"]
-        self.all = schemas(scope)
+        self.all = schemas(scope, compact=a.compact)
 
     def get(self, setting, task):
         if setting == "all":
             return self.all
         ids = self.static if setting == "static" else [r["tool_id"] for r in self.ts.find_tools(task, k=self.a.k)["results"]]
-        return schemas([self.by_id[t] for t in ids])
+        return schemas([self.by_id[t] for t in ids], compact=self.a.compact)
 
 
 def run_task(client, model, q, sch, back, a):
@@ -170,6 +178,7 @@ def main():
     ap.add_argument("--all-scope", default="livemcpbench", choices=["livemcpbench", "catalog"])
     ap.add_argument("--max-turns", type=int, default=6)
     ap.add_argument("--max-tokens", type=int, default=512)
+    ap.add_argument("--compact", action="store_true", help="short schemas (60-char descriptions + parameter names)")
     ap.add_argument("--dry-run", action="store_true", help="build tool sets and prompts, no LLM calls")
     ap.add_argument("--traj-dir", default=str(config.DATA))
     ap.add_argument("--out", default=str(config.RUNS / "agent"))
@@ -219,7 +228,7 @@ def main():
     head = "| " + " | ".join(s.columns) + " |\n|" + "---|" * len(s.columns) + "\n"
     rows = "".join("| " + " | ".join(f"{v:.3f}" if isinstance(v, float) else str(v) for v in r) + " |\n" for r in s.values)
     (out / "summary.md").write_text(
-        f"# Agent runs (simulated execution), split={a.split}, k={a.k}, model={MODEL}\n\n{head}{rows}\n"
+        f"# Agent runs (simulated execution), split={a.split}, k={a.k}, model={MODEL}, compact={a.compact}\n\n{head}{rows}\n"
         "success = LLM judge; required_offered/called = all grade-2 tools offered / called successfully; "
         "context_exceeded = share of tasks the server rejected because the tool schemas did not fit its context "
         "window; errors = tasks that failed with a server error (counted as failures).\n", encoding="utf-8")

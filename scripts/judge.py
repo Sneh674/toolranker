@@ -1,6 +1,8 @@
 """Member A. Relevance labels for LiveMCPBench tasks by pooling + LLM judge + human check.
 
 1) pool + judge:   python scripts/judge.py pool --split test --runs bm25_enriched dense_enriched rrf rrf_ce --depth 20
+   train negatives: python scripts/judge.py pool --split train --source toolbench --runs rrf rrf_ce --depth 10
+                    (needs runs/<ds>/train/*.run: python -m toolscout.experiments --split train --only rrf rrf_ce)
 2) human sheet:    python scripts/judge.py sheet --split test --n 20 --out data/human_A.csv   (each labeller gets a copy)
 3) agreement:      python scripts/judge.py kappa data/human_A.csv data/human_B.csv
 4) merge:          python scripts/judge.py merge --human data/human_A.csv data/human_B.csv  (-> data/qrels_graded.tsv, keeps 0s)
@@ -35,10 +37,12 @@ LLM_QRELS = config.DATA / "qrels_llm.tsv"
 
 def pool(a):
     qs = load_queries(config.QUERIES, a.split)
-    qs = [q for q in qs if q.source == "livemcpbench"]
+    qs = [q for q in qs if a.source == "all" or q.source == a.source]
     runs = [load_run(config.RUNS / a.split / f"{r}.run") for r in a.runs]
     tools = {t.tool_id: t for t in load_tools(config.TOOLS)}
-    pairs = sorted({(q.qid, t) for q in qs for run in runs for t in run.get(q.qid, [])[: a.depth]})
+    old = load_qrels(LLM_QRELS) if LLM_QRELS.exists() else {}
+    pairs = sorted({(q.qid, t) for q in qs for run in runs for t in run.get(q.qid, [])[: a.depth]
+                    if t not in old.get(q.qid, {})})          # resumable: already-judged pairs are skipped
     text = {q.qid: q.text for q in qs}
     print(f"judging {len(pairs)} pairs for {len(qs)} tasks")
     from llm import chat
@@ -49,9 +53,8 @@ def pool(a):
                    max_tokens=5, temperature=0)
         m = re.search(r"[012]", out)
         return int(m.group()) if m else 0
-    with ThreadPoolExecutor(16) as ex:
+    with ThreadPoolExecutor(a.workers) as ex:
         grades = list(ex.map(judge, pairs))
-    old = load_qrels(LLM_QRELS) if LLM_QRELS.exists() else {}
     for (qid, tid), g in zip(pairs, grades):
         old.setdefault(qid, {})[tid] = g
     write_qrels(old, LLM_QRELS)
@@ -113,6 +116,8 @@ def merge(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("pool"); p.add_argument("--split", default="test"); p.add_argument("--runs", nargs="+", required=True); p.add_argument("--depth", type=int, default=20)
+    p.add_argument("--source", default="livemcpbench", help="livemcpbench | toolbench | all")
+    p.add_argument("--workers", type=int, default=16)
     p = sub.add_parser("sheet"); p.add_argument("--split", default="test"); p.add_argument("--n", type=int, default=20); p.add_argument("--out", required=True)
     p = sub.add_parser("kappa"); p.add_argument("files", nargs=2)
     p = sub.add_parser("merge"); p.add_argument("--human", nargs="+", required=True)

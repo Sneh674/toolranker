@@ -43,6 +43,7 @@ def main():
     ap.add_argument("--history", default="none", choices=["none", "first_gold"])
     ap.add_argument("--unknown-weight", type=float, default=config.UNKNOWN_WEIGHT)
     ap.add_argument("--judged-only", action="store_true")
+    ap.add_argument("--tag", default="", help="appended to the model name, e.g. _judgedonly (keeps other models)")
     ap.add_argument("--out-dir", default=str(config.RUNS), help="where feature_importance<suffix>.csv goes")
     a = ap.parse_args()
     sfx = suffix(a.graph, a.history)
@@ -81,6 +82,7 @@ def main():
         if nd > best[0]:
             best = (nd, r5, m, dict(num_leaves=nl, learning_rate=lr, n_estimators=ne))
     nd, r5, m, params = best
+    sfx_in, sfx = sfx, sfx + a.tag           # features are read with sfx_in, the model is saved with sfx
     mp = config.MODELS / f"lambdamart{sfx}.txt"
     bak = config.MODELS / "lambdamart_pre_feedback.txt"
     if sfx == "" and mp.exists() and not bak.exists():

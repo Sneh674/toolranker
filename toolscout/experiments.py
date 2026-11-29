@@ -63,9 +63,10 @@ def main():
     ap.add_argument("--qrels", nargs="+", default=["annotation", "graded"], choices=["annotation", "graded"])
     ap.add_argument("--source", help="only this source's table (default: all queries + LiveMCPBench only)")
     ap.add_argument("--out", help="output dir (default runs/<ds>/<split>)")
+    ap.add_argument("--ltr-tag", default="", help="load models/<ds>/lambdamart<suffix><tag>.txt (train_lambdamart --tag)")
     a = ap.parse_args()
     from .pipeline import ToolScout
-    sfx = suffix(a.graph, a.history)
+    sfx = suffix(a.graph, a.history) + a.ltr_tag
     ts = ToolScout(ltr_suffix=sfx)
     gp = GraphProvider(a.graph)
     qs = load_queries(config.QUERIES, a.split)
