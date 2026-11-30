@@ -232,3 +232,145 @@ The static subset is built from dev labels, so it is in-sample here; even so, it
 
   Even this weaker "all tools" baseline costs about 30 times more tokens and 10 times more time than ToolScout.
 - A full run on all tasks takes about 3 minutes per task, so roughly 3 hours for the 65 test tasks.
+
+## Test split (2026-11-30, run once; nothing was tuned on it)
+
+These are the 65 LiveMCPBench test tasks. The annotation qrels cover 64 of them, the graded qrels all 65. With `first_gold`, queries that have a single relevant tool drop out, leaving 52 under the annotation qrels.
+
+- All models were fixed before this run.
+- The LambdaMART models are the ones from the first feedback round, plus `_llmtrain`, which was the best on dev.
+- Outputs are in `runs/real/feedback/test_*/`. The old `runs/real/test` is unchanged.
+- Cells give the value, then the difference from `rrf` with its paired-bootstrap 95% CI. `*` means Wilcoxon p < 0.05.
+- With very small differences, Wilcoxon can give p < 0.05 while the CI still includes 0 (for example rrf_ce nDCG@10 on graded). Read those as "consistent but tiny".
+
+**Findings**
+- **Annotation qrels, default setting (train graph, no history):**
+  - `full_ltr` has the best nDCG@10: 0.450 against 0.404, a difference of +0.046 with CI [+0.011, +0.079], p < 0.05. Before the feedback it was 0.437.
+  - Its R@5 (0.396) and AllFound@5 (0.312) are not better than `rrf`'s.
+  - `rrf_ce` gives the best R@5 / AllFound@5 (0.422 / 0.344).
+- **Cross-fitted graph:**
+  - It helps the linear rankers a little (`rrf_graph` AllFound@5 +0.016).
+  - It hurts `full_ltr` (R@5 0.351, -0.063*), as on dev.
+- **first_gold history:**
+  - With the cross-fitted graph, the graph helps: `rrf_ce_graph` nDCG@10 is +0.035*, and `rrf_graph` reaches R@5 0.359 against 0.337.
+  - Removing the graph from LTR hurts (`full_minus_graph` R@5 -0.056*).
+  - With the train-only graph and history, both LTR models are significantly worse than `rrf`.
+- **LLM train labels (`_llmtrain`):**
+  - On the annotation qrels: nDCG@10 0.425, up from 0.404 for `rrf` (+0.021, CI includes 0). This is lower than the annotation-only `full_ltr`'s 0.450.
+  - On the graded qrels it is the best nDCG@10: 0.618, a difference of +0.033 with CI [+0.008, +0.059]*.
+  - So the dev gain only partly carries over.
+- **The graded qrels change the picture:**
+  - R@5 falls to about 0.29, because there are more relevant tools per task.
+  - AllFound@5 collapses to about 0.03, because the LLM marks many extra tools as grade 2, so "all required tools in the top 5" almost never holds.
+  - nDCG@10 rises to about 0.59.
+  - AllFound@5 is not meaningful with these labels. Use it with the annotation qrels only.
+
+#### qrels = annotation
+
+**graph=train, history=none** (n=64)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.414 | 0.312 | 0.404 |
+| rrf_graph | 0.414 (+0.000 [+0.000, +0.000]) | 0.312 (+0.000 [+0.000, +0.000]) | 0.404 (+0.000 [+0.000, +0.000]) |
+| rrf_ce | 0.422 (+0.008 [+0.000, +0.018]) | 0.344 (+0.031 [+0.000, +0.078]) | 0.415 (+0.011 [-0.007, +0.028]) |
+| rrf_ce_graph | 0.422 (+0.008 [+0.000, +0.018]) | 0.344 (+0.031 [+0.000, +0.078]) | 0.415 (+0.011 [-0.007, +0.028]) |
+| full_ltr | 0.396 (-0.018 [-0.061, +0.018]) | 0.312 (+0.000 [-0.062, +0.062]) | 0.450 (+0.046 [+0.011, +0.079])* |
+| full_minus_graph | 0.377 (-0.037 [-0.080, -0.004]) | 0.312 (+0.000 [-0.062, +0.062]) | 0.434 (+0.030 [-0.002, +0.065]) |
+
+**graph=crossfit, history=none** (n=64)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.414 | 0.312 | 0.404 |
+| rrf_graph | 0.418 (+0.004 [+0.000, +0.012]) | 0.328 (+0.016 [+0.000, +0.047]) | 0.408 (+0.004 [-0.015, +0.025]) |
+| rrf_ce | 0.422 (+0.008 [+0.000, +0.018]) | 0.344 (+0.031 [+0.000, +0.078]) | 0.415 (+0.011 [-0.007, +0.028]) |
+| rrf_ce_graph | 0.422 (+0.008 [+0.000, +0.018]) | 0.344 (+0.031 [+0.000, +0.078]) | 0.415 (+0.011 [-0.012, +0.032]) |
+| full_ltr | 0.351 (-0.063 [-0.114, -0.022])* | 0.281 (-0.031 [-0.109, +0.031]) | 0.414 (+0.010 [-0.033, +0.054]) |
+| full_minus_graph | 0.383 (-0.031 [-0.075, +0.003]) | 0.312 (+0.000 [-0.062, +0.062]) | 0.420 (+0.016 [-0.019, +0.051]) |
+
+**graph=train, history=first_gold** (n=52)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.337 | 0.327 | 0.325 |
+| rrf_graph | 0.337 (+0.000 [+0.000, +0.000]) | 0.327 (+0.000 [+0.000, +0.000]) | 0.325 (+0.000 [+0.000, +0.000]) |
+| rrf_ce | 0.340 (+0.003 [+0.000, +0.010]) | 0.327 (+0.000 [+0.000, +0.000]) | 0.342 (+0.016 [-0.009, +0.041]) |
+| rrf_ce_graph | 0.340 (+0.003 [+0.000, +0.010]) | 0.327 (+0.000 [+0.000, +0.000]) | 0.342 (+0.016 [-0.009, +0.041]) |
+| full_ltr | 0.276 (-0.061 [-0.125, -0.005])* | 0.250 (-0.077 [-0.154, -0.019])* | 0.276 (-0.049 [-0.105, -0.001]) |
+| full_minus_graph | 0.256 (-0.080 [-0.141, -0.029])* | 0.250 (-0.077 [-0.154, -0.019])* | 0.257 (-0.068 [-0.135, -0.013]) |
+
+**graph=crossfit, history=first_gold** (n=52)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.337 | 0.327 | 0.325 |
+| rrf_graph | 0.359 (+0.022 [-0.026, +0.080]) | 0.346 (+0.019 [+0.000, +0.058]) | 0.349 (+0.023 [-0.008, +0.057]) |
+| rrf_ce | 0.340 (+0.003 [+0.000, +0.010]) | 0.327 (+0.000 [+0.000, +0.000]) | 0.342 (+0.016 [-0.009, +0.041]) |
+| rrf_ce_graph | 0.333 (-0.003 [-0.035, +0.029]) | 0.327 (+0.000 [+0.000, +0.000]) | 0.360 (+0.035 [+0.001, +0.068])* |
+| full_ltr | 0.356 (+0.019 [-0.077, +0.133]) | 0.327 (+0.000 [-0.115, +0.135]) | 0.369 (+0.043 [-0.051, +0.152]) |
+| full_minus_graph | 0.280 (-0.056 [-0.120, -0.003])* | 0.269 (-0.058 [-0.135, +0.019]) | 0.280 (-0.046 [-0.105, +0.002]) |
+
+**graph=train, history=none, LambdaMART with LLM train labels (`_llmtrain`, chosen on dev)** (n=64)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.414 | 0.312 | 0.404 |
+| rrf_ce | 0.422 (+0.008 [+0.000, +0.018]) | 0.344 (+0.031 [+0.000, +0.078]) | 0.415 (+0.011 [-0.007, +0.028]) |
+| full_ltr | 0.413 (-0.001 [-0.033, +0.031]) | 0.328 (+0.016 [-0.031, +0.062]) | 0.425 (+0.021 [-0.007, +0.053]) |
+| full_minus_graph | 0.406 (-0.008 [-0.047, +0.024]) | 0.328 (+0.016 [-0.031, +0.062]) | 0.424 (+0.020 [-0.007, +0.053]) |
+
+#### qrels = graded
+
+**graph=train, history=none** (n=65)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.289 | 0.031 | 0.585 |
+| rrf_graph | 0.289 (+0.000 [+0.000, +0.000]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.585 (+0.000 [-0.004, +0.005]) |
+| rrf_ce | 0.295 (+0.005 [+0.001, +0.011]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.589 (+0.004 [-0.002, +0.011])* |
+| rrf_ce_graph | 0.295 (+0.005 [+0.001, +0.011]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.590 (+0.004 [-0.003, +0.012])* |
+| full_ltr | 0.286 (-0.003 [-0.026, +0.023]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.600 (+0.015 [-0.016, +0.047]) |
+| full_minus_graph | 0.291 (+0.001 [-0.024, +0.029]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.598 (+0.013 [-0.015, +0.041]) |
+
+**graph=crossfit, history=none** (n=65)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.289 | 0.031 | 0.585 |
+| rrf_graph | 0.292 (+0.003 [-0.002, +0.012]) | 0.046 (+0.015 [+0.000, +0.046]) | 0.591 (+0.006 [-0.007, +0.024]) |
+| rrf_ce | 0.295 (+0.005 [+0.001, +0.011]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.589 (+0.004 [-0.002, +0.011])* |
+| rrf_ce_graph | 0.294 (+0.005 [-0.000, +0.011]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.592 (+0.007 [-0.005, +0.020]) |
+| full_ltr | 0.274 (-0.015 [-0.045, +0.017]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.576 (-0.009 [-0.046, +0.030]) |
+| full_minus_graph | 0.280 (-0.009 [-0.036, +0.020]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.582 (-0.003 [-0.041, +0.038]) |
+
+**graph=train, history=first_gold** (n=65)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.275 | 0.046 | 0.558 |
+| rrf_graph | 0.275 (+0.000 [+0.000, +0.000]) | 0.046 (+0.000 [+0.000, +0.000]) | 0.558 (+0.000 [-0.005, +0.005]) |
+| rrf_ce | 0.283 (+0.008 [+0.001, +0.016])* | 0.046 (+0.000 [+0.000, +0.000]) | 0.562 (+0.004 [-0.003, +0.010])* |
+| rrf_ce_graph | 0.283 (+0.008 [+0.001, +0.016])* | 0.046 (+0.000 [+0.000, +0.000]) | 0.562 (+0.004 [-0.004, +0.012]) |
+| full_ltr | 0.260 (-0.015 [-0.046, +0.018]) | 0.046 (+0.000 [+0.000, +0.000]) | 0.502 (-0.056 [-0.103, -0.009])* |
+| full_minus_graph | 0.276 (+0.001 [-0.031, +0.037]) | 0.046 (+0.000 [+0.000, +0.000]) | 0.517 (-0.040 [-0.083, +0.007])* |
+
+**graph=crossfit, history=first_gold** (n=65)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.275 | 0.046 | 0.558 |
+| rrf_graph | 0.278 (+0.003 [-0.003, +0.010]) | 0.046 (+0.000 [+0.000, +0.000]) | 0.554 (-0.004 [-0.023, +0.016]) |
+| rrf_ce | 0.283 (+0.008 [+0.001, +0.016])* | 0.046 (+0.000 [+0.000, +0.000]) | 0.562 (+0.004 [-0.003, +0.010])* |
+| rrf_ce_graph | 0.286 (+0.012 [+0.003, +0.021])* | 0.046 (+0.000 [+0.000, +0.000]) | 0.564 (+0.006 [-0.009, +0.024]) |
+| full_ltr | 0.232 (-0.043 [-0.080, -0.005])* | 0.031 (-0.015 [-0.046, +0.000]) | 0.474 (-0.084 [-0.132, -0.035])* |
+| full_minus_graph | 0.265 (-0.010 [-0.038, +0.021]) | 0.046 (+0.000 [+0.000, +0.000]) | 0.531 (-0.027 [-0.072, +0.022])* |
+
+**graph=train, history=none, LambdaMART with LLM train labels (`_llmtrain`, chosen on dev)** (n=65)
+
+| method | R@5 | AllFound@5 | nDCG@10 |
+|---|---|---|---|
+| rrf | 0.289 | 0.031 | 0.585 |
+| rrf_ce | 0.295 (+0.005 [+0.001, +0.011]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.589 (+0.004 [-0.002, +0.011])* |
+| full_ltr | 0.294 (+0.005 [-0.008, +0.017]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.618 (+0.033 [+0.008, +0.059])* |
+| full_minus_graph | 0.296 (+0.007 [-0.007, +0.021]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.616 (+0.031 [+0.007, +0.058])* |
