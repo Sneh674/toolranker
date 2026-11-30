@@ -374,3 +374,24 @@ These are the 65 LiveMCPBench test tasks. The annotation qrels cover 64 of them,
 | rrf_ce | 0.295 (+0.005 [+0.001, +0.011]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.589 (+0.004 [-0.002, +0.011])* |
 | full_ltr | 0.294 (+0.005 [-0.008, +0.017]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.618 (+0.033 [+0.008, +0.059])* |
 | full_minus_graph | 0.296 (+0.007 [-0.007, +0.021]) | 0.031 (+0.000 [+0.000, +0.000]) | 0.616 (+0.031 [+0.007, +0.058])* |
+
+## Agent runs on the LiveMCPBench test tasks (2026-11-30)
+
+`scripts/run_agent.py` ran on the 64 labelled test tasks with simulated execution; "success" is the LLM judge's verdict (qwen3:4b-instruct). Each setting ran once. Outputs:
+- trajectories: `data/agent_test/trajectories_{toolscout,static,all_compact}.jsonl`
+- summary: `runs/real/agent/test/summary.md`
+
+| setting | model (context) | success | all required tools offered | all required tools called | prompt tokens / task | latency / task |
+|---|---|---|---|---|---|---|
+| **toolscout** (top 5) | qwen3:4b-instruct (4k) | **15/64 (23.4%)** | 31.2% | 23.4% | **2,676** | **5.6 s** |
+| static (top 5 dev tools) | qwen3:4b-instruct (4k) | 0/64 (0%) | 1.6% | 0% | 1,273 | 3.3 s |
+| all 525 tools, `--compact` | qwen3-4b-instruct-32k (32k) | 3/64 (4.7%) | 100% | 32.8% | 94,635 | 115 s |
+
+- ToolScout's top 5 gives the highest judged success: 23.4%, against 4.7% when the agent sees all 525 tools. It uses about 35 times fewer prompt tokens and is about 20 times faster.
+- With all tools offered, the agent calls the full required set more often (32.8% vs 23.4%). The judge still rarely accepts those runs. The model also tends to call many tools from the right server, and the 4B judge is noisy (it flipped on a repeated trajectory during the smoke test). Read the success column as indicative, not precise.
+- The static subset almost never contains the needed tools (1 task of 64), so it fails everywhere.
+- **Errors (counted as failures):**
+  - 5 static tasks: malformed tool-call JSON from the model (Ollama 500).
+  - 1 task each in toolscout and static: the multi-turn conversation outgrew the 4k context.
+  - 1 all-tools task: its request (44.7k tokens) exceeded the 32k context.
+- The all-tools run stalled once when the laptop slept (at 55/64) and was finished with `--resume`. Each task is saved as soon as it ends, so no work was lost.

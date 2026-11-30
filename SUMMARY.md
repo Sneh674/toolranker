@@ -161,3 +161,6 @@ Follow-up (see `docs/feedback-changes.md`, "Follow-up"):
 - The LLM judge graded the top 10 train candidates (3,370 pairs). Retraining LambdaMART on these labels with weighting gives dev (mixed, n=48) R@5 0.570 and nDCG@10 0.567. This is the first significant gain over `rrf` (p = 0.03); on the LiveMCPBench subset alone the gain is not significant. Judged-only training collapses.
 - 30 dev agent runs: ToolScout succeeds on 5/30 (LLM judge) and the static top-5 on 0/30.
 - With compact schemas, the all-525-tools agent costs about 30 times more tokens per task than ToolScout.
+- Test split (65 LiveMCPBench tasks; 64 have annotation labels):
+  - Default LambdaMART: nDCG@10 0.450 against 0.404 for `rrf` (significant). Its R@5 is not better than `rrf`'s; `rrf_ce` has the best R@5 / AllFound@5 (0.422 / 0.344).
+  - Agent on the 64 labelled test tasks, judged success: ToolScout top 5 23.4% (2.7k tokens, 5.6 s per task), all 525 tools 4.7% (94.6k tokens, 115 s), static top 5 0%.
