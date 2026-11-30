@@ -31,7 +31,7 @@ from collections import Counter
 from pathlib import Path
 sys.path.insert(0, "."); sys.path.insert(0, os.path.dirname(__file__))
 from toolscout import config
-from toolscout.io import load_queries, load_qrels, load_tools, write_jsonl
+from toolscout.io import load_queries, load_qrels, load_tools, write_jsonl, read_jsonl
 
 SYSTEM = ("You are an agent that completes the user's task by calling the provided tools. Call the tools you "
           "need, one step at a time, with concrete arguments. Tool results are simulated: assume each call "
@@ -155,9 +155,12 @@ def judge(client, model, q, rec):
 def summarize(recs):
     import pandas as pd
     df = pd.DataFrame(recs)
+    if "model" not in df:
+        df["model"] = ""
+    df["model"] = df["model"].fillna("")
     g = df.groupby("setting", sort=False)
     s = pd.DataFrame({
-        "n": g.size(), "success": g.success.mean(), "required_offered": g.required_offered.mean(),
+        "model": g.model.first(), "n": g.size(), "success": g.success.mean(), "required_offered": g.required_offered.mean(),
         "required_called": g.required_called.mean(), "tools_offered": g.n_offered.mean(),
         "calls": g.calls.apply(lambda x: sum(map(len, x)) / len(x)),
         "call_ok": g.call_ok.apply(lambda x: sum(map(sum, x)) / max(sum(map(len, x)), 1)),
@@ -180,6 +183,7 @@ def main():
     ap.add_argument("--max-tokens", type=int, default=512)
     ap.add_argument("--compact", action="store_true", help="short schemas (60-char descriptions + parameter names)")
     ap.add_argument("--dry-run", action="store_true", help="build tool sets and prompts, no LLM calls")
+    ap.add_argument("--resume", action="store_true", help="skip tasks already in the trajectory file")
     ap.add_argument("--traj-dir", default=str(config.DATA))
     ap.add_argument("--out", default=str(config.RUNS / "agent"))
     a = ap.parse_args()
@@ -199,36 +203,48 @@ def main():
         return
     sys.path.insert(0, os.path.dirname(__file__))
     from llm import client, MODEL
-    recs = []
+    import openai
+    tdir = Path(a.traj_dir); tdir.mkdir(parents=True, exist_ok=True)
     for s in a.settings:
-        traj = []
+        path = tdir / f"trajectories_{s}{'_compact' if a.compact else ''}.jsonl"
+        done = set()
+        if a.resume and path.exists():
+            done = {r["qid"] for r in read_jsonl(path)}
+            print(f"{s}: resuming, {len(done)} tasks already done")
+        elif path.exists():
+            path.unlink()
         for i, q in enumerate(tasks):
+            if q.qid in done:
+                continue
             sch, back = sets.get(s, q.text)
             try:
                 rec = run_task(client, MODEL, q, sch, back, a)
                 rec["success"], rec["judge_tokens"] = judge(client, MODEL, q, rec)
                 rec["error"] = ""
-            except Exception as e:      # e.g. the server rejects a prompt larger than its context window
+            except openai.BadRequestError as e:   # e.g. the prompt is larger than the server's context window
                 rec = dict(calls=[], call_ok=[], args=[], final="", tokens_prompt=0, tokens_completion=0,
                            latency_s=0.0, success=False, judge_tokens=0, error=f"{type(e).__name__}: {str(e)[:300]}")
+            # connection errors / timeouts are NOT recorded: the run stops and --resume retries the task
             req, offered = required(qrels[q.qid]), set(back.values())
             est = len(json.dumps(sch)) // 4
-            rec.update(qid=q.qid, setting=s, n_offered=len(offered), offered=sorted(offered) if len(offered) <= 50 else [],
+            rec.update(qid=q.qid, setting=s + ("_compact" if a.compact else ""), model=MODEL, n_offered=len(offered),
+                       offered=sorted(offered) if len(offered) <= 50 else [],
                        required=sorted(req), required_offered=req <= offered,
                        required_called=req <= {c for c, o in zip(rec["calls"], rec["call_ok"]) if o},
                        schema_tokens_est=est, context_exceeded="context" in rec["error"].lower())
-            traj.append(rec)
+            with open(path, "a", encoding="utf-8") as f:     # one line per task: safe to interrupt
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             print(f"{s:<9} {i + 1}/{len(tasks)} {q.qid[:20]} success={rec['success']} calls={rec['calls']} {rec['error']} "
-                  f"tokens={rec['tokens_prompt']}+{rec['tokens_completion']} {rec['latency_s']}s")
-        write_jsonl(traj, Path(a.traj_dir) / f"trajectories_{s}.jsonl")
-        recs += traj
+                  f"tokens={rec['tokens_prompt']}+{rec['tokens_completion']} {rec['latency_s']}s", flush=True)
+    # the summary covers every trajectories_*.jsonl in --traj-dir (also settings from earlier invocations)
+    recs = [r for f in sorted(tdir.glob("trajectories_*.jsonl")) for r in read_jsonl(f)]
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     s = summarize(recs)
     s.to_csv(out / "summary.csv", index=False)
     head = "| " + " | ".join(s.columns) + " |\n|" + "---|" * len(s.columns) + "\n"
     rows = "".join("| " + " | ".join(f"{v:.3f}" if isinstance(v, float) else str(v) for v in r) + " |\n" for r in s.values)
     (out / "summary.md").write_text(
-        f"# Agent runs (simulated execution), split={a.split}, k={a.k}, model={MODEL}, compact={a.compact}\n\n{head}{rows}\n"
+        f"# Agent runs (simulated execution), split={a.split}, k={a.k} (model per setting: see the model column)\n\n{head}{rows}\n"
         "success = LLM judge; required_offered/called = all grade-2 tools offered / called successfully; "
         "context_exceeded = share of tasks the server rejected because the tool schemas did not fit its context "
         "window; errors = tasks that failed with a server error (counted as failures).\n", encoding="utf-8")
