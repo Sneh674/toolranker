@@ -221,7 +221,12 @@ def main():
                 rec = run_task(client, MODEL, q, sch, back, a)
                 rec["success"], rec["judge_tokens"] = judge(client, MODEL, q, rec)
                 rec["error"] = ""
-            except openai.BadRequestError as e:   # e.g. the prompt is larger than the server's context window
+            except (openai.BadRequestError, openai.InternalServerError) as e:
+                # 400: e.g. the prompt is larger than the server's context window.
+                # 500 "invalid tool call arguments": the model emitted malformed tool-call JSON (a model
+                # failure, counted against the task). Other 500s are server trouble: stop, retry with --resume.
+                if isinstance(e, openai.InternalServerError) and "tool call" not in str(e):
+                    raise
                 rec = dict(calls=[], call_ok=[], args=[], final="", tokens_prompt=0, tokens_completion=0,
                            latency_s=0.0, success=False, judge_tokens=0, error=f"{type(e).__name__}: {str(e)[:300]}")
             # connection errors / timeouts are NOT recorded: the run stops and --resume retries the task
