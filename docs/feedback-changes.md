@@ -395,3 +395,24 @@ These are the 65 LiveMCPBench test tasks. The annotation qrels cover 64 of them,
   - 1 task each in toolscout and static: the multi-turn conversation outgrew the 4k context.
   - 1 all-tools task: its request (44.7k tokens) exceeded the 32k context.
 - The all-tools run stalled once when the laptop slept (at 55/64) and was finished with `--resume`. Each task is saved as soon as it ends, so no work was lost.
+
+## Final system: no co-usage graph (2026-12-01)
+
+The co-usage graph holds none of the 525 LiveMCPBench tools, and tested in isolation (rrf + graph) it scored exactly the same as rrf on test (nDCG@10 0.404). So the final system drops it:
+
+- `config.USE_GRAPH` (env `TS_USE_GRAPH`, default off): the pipeline runs with no graph. Experiments still pass a graph explicitly for ablations.
+- LambdaMART retrained on the 6 search + reranker features only: `python -m toolscout.ltr.train_lambdamart --reuse --no-graph --labels annotation` (annotation labels, unknown candidates weighted 0.3). Settings picked on dev: 15 leaves, lr 0.05, 100 trees. The previous model is kept as `models/real/lambdamart_with_graph.txt`.
+- Demo: no co-usage checkbox and no next-tools panel.
+
+Test, 64 LiveMCPBench tasks (annotation labels; `runs/real/feedback/test_nograph/`):
+
+| Configuration | R@5 | AllFound@5 | nDCG@10 | MRR |
+|---|---|---|---|---|
+| rrf | 0.414 | 0.312 | 0.404 | 0.455 |
+| rrf_ce | 0.422 | 0.344 | 0.415 | 0.485 |
+| **full_ltr, no graph (final)** | 0.389 | 0.328 | 0.426 | 0.518 |
+| full_minus_ce | 0.335 | 0.250 | 0.388 | 0.454 |
+
+Final vs rrf: nDCG@10 +0.022 [-0.015, +0.058], R@5 -0.026 [-0.060, +0.002]; not significant. Dev (48): final 0.542 nDCG@10 vs rrf_ce 0.556.
+
+Agent, 64 test tasks, final system's top 5 (`runs/real/agent/test_nograph/summary.md`): 23.4% judged success (15/64), all required tools offered in 32.8%, 2,732 prompt tokens and 8.2 s per task. All 525 tools: 4.7%; fixed top 5: 0%.

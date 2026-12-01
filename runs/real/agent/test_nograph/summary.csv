@@ -1,0 +1,2 @@
+setting,model,n,success,required_offered,required_called,tools_offered,calls,call_ok,prompt_tokens,completion_tokens,latency_s,schema_tokens_est,context_exceeded,errors
+toolscout,qwen3:4b-instruct,64,0.234375,0.328125,0.265625,5.0,2.34375,1.0,2731.984375,236.046875,8.249374999999999,690.78125,0.015625,1
