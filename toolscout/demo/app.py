@@ -39,6 +39,11 @@ footer {display: none !important;}
 """
 
 
+# signal columns shown next to the final score (the features LambdaMART combines)
+SIGNALS = {"bm25": "BM25", "bm25_enriched": "BM25 (enriched)", "dense": "Dense", "dense_enriched": "Dense (enriched)",
+           "rrf": "RRF", "ce": "Cross-encoder"}
+
+
 def short(text, n=140):
     text = " ".join(str(text).split())
     return text if len(text) <= n else text[: n - 1].rstrip() + "…"
@@ -48,25 +53,20 @@ def run(task, k, components, history=""):
     disabled = set(COMPONENTS) - set(components)
     hist = [h.strip() for h in history.split(",") if h.strip()]
     if not task.strip():
-        empty = pd.DataFrame()
-        return empty, empty, "Type a task first.", gr.update(visible=False), "Type a task to see suggestions."
+        return pd.DataFrame(), "Type a task first."
     if os.environ.get("TS_MOCK_API"):
         r = MOCK
     else:
         from ..pipeline import find_tools
         r = find_tools(task, hist, int(k), disabled)
-    ranked = pd.DataFrame([{"#": i + 1, "Tool": x["tool_id"], "Server": x["server"],
-                            "What it does": short(x["description"]), "Score": round(x["final_score"], 3)}
+    # one table: the ranked tools with the final score and every signal score that fed it
+    ranked = pd.DataFrame([{"#": i + 1, "Tool": x["tool_id"], "What it does": short(x["description"], 90),
+                            "Final score": round(x["final_score"], 3),
+                            **{SIGNALS[f]: round(x["breakdown"].get(f, 0.0), 3) for f in SIGNALS}}
                            for i, x in enumerate(r["results"])])
-    breakdown = pd.DataFrame([{"#": i + 1, "Tool": x["tool_id"],
-                               **{f: round(v, 3) for f, v in x["breakdown"].items() if v}}
-                              for i, x in enumerate(r["results"])]).fillna(0)
-    off = ", ".join(LABELS.get(c, c) for c in sorted(disabled)) or "none"
+    off = ", ".join(LABELS.get(c, c) for c in sorted(set(SHOWN) - set(components))) or "none"
     status = f"**{len(ranked)} tools** from the catalog in **{r['latency_ms']:.0f} ms** · switched off: {off}"
-    if r["next_tools"]:
-        nxt = pd.DataFrame([{"Tool": n["tool_id"], "Score": n["score"], "Why": n["reason"]} for n in r["next_tools"]])
-        return ranked, breakdown, status, gr.update(value=nxt, visible=True), ""
-    return ranked, breakdown, status, gr.update(visible=False), ""
+    return ranked, status
 
 
 with gr.Blocks(title="ToolScout") as demo:
@@ -81,13 +81,9 @@ with gr.Blocks(title="ToolScout") as demo:
     with gr.Accordion("Pipeline components (untick to switch one off and compare)", open=True):
         comps = gr.CheckboxGroup(CHOICES, value=SHOWN, show_label=False)
     status = gr.Markdown(elem_id="status")
-    gr.Markdown("### Ranked tools")
+    gr.Markdown("### Ranked tools and their scores")
     table = gr.Dataframe(wrap=True, interactive=False, elem_id="ranked")
-    with gr.Accordion("Score breakdown per signal", open=False):
-        breakdown = gr.Dataframe(wrap=True, interactive=False, elem_id="breakdown")
-    nxt = gr.Dataframe(interactive=False, visible=False)   # next-tool suggestions: graph only, not shown
-    nxt_note = gr.Markdown(visible=False)
-    outs = [table, breakdown, status, nxt, nxt_note]
+    outs = [table, status]
     for trig in (btn.click, task.submit, comps.change):
         trig(run, [task, k, comps], outs)
 
