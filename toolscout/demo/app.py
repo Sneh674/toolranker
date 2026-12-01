@@ -43,7 +43,7 @@ def short(text, n=140):
     return text if len(text) <= n else text[: n - 1].rstrip() + "…"
 
 
-def run(task, history, k, components):
+def run(task, k, components, history=""):
     disabled = set(COMPONENTS) - set(components)
     hist = [h.strip() for h in history.split(",") if h.strip()]
     if not task.strip():
@@ -77,7 +77,6 @@ with gr.Blocks(title="ToolScout") as demo:
         task = gr.Textbox(label="Task", value="", lines=2, scale=5, elem_id="task",
                           placeholder="Describe what the agent should do…")
         with gr.Column(scale=2, min_width=280):
-            hist = gr.Textbox(label="Tools already called (optional, comma-separated)")
             k = gr.Slider(1, 20, value=5, step=1, label="How many tools to return (k)")
     btn = gr.Button("Find tools", variant="primary", size="lg")
     with gr.Accordion("Pipeline components (untick to switch one off and compare)", open=True):
@@ -92,7 +91,7 @@ with gr.Blocks(title="ToolScout") as demo:
     nxt_note = gr.Markdown()
     outs = [table, breakdown, status, nxt, nxt_note]
     for trig in (btn.click, task.submit, comps.change):
-        trig(run, [task, hist, k, comps], outs)
+        trig(run, [task, k, comps], outs)
 
 if __name__ == "__main__":
     if not os.environ.get("TS_MOCK_API"):
