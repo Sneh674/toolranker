@@ -39,7 +39,7 @@ class ToolScout:
         self.bm25_raw, self.bm25_enr = BM25(raw), BM25(enr)
         self.dense_raw, self.dense_enr = Dense(raw), Dense(enr)
         self.reranker = load_reranker() if reranker == "auto" else reranker
-        self.graph = load_or_build() if graph == "auto" else graph
+        self.graph = (load_or_build() if config.USE_GRAPH else ZeroGraphSignals()) if graph == "auto" else graph
         self.ltr = None
         mp = config.MODELS / f"lambdamart{ltr_suffix}.txt"
         if ltr == "auto" and mp.exists():

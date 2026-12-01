@@ -25,7 +25,8 @@ EXAMPLES = [
 # Plain-language names for the components the demo can switch off (values stay the pipeline's names)
 LABELS = {"bm25": "Keyword search (BM25)", "dense": "Semantic search (dense)", "enrich": "LLM-enriched tool text",
           "ce": "Cross-encoder rerank", "graph": "Co-usage graph", "ltr": "Learned ranker (LambdaMART)"}
-CHOICES = [(LABELS.get(c, c), c) for c in COMPONENTS]
+SHOWN = [c for c in COMPONENTS if c != "graph"]      # the co-usage graph is not part of the final system
+CHOICES = [(LABELS.get(c, c), c) for c in SHOWN]
 
 CSS = """
 .gradio-container {max-width: 1400px !important; margin: auto; font-size: 18px;}
@@ -65,9 +66,7 @@ def run(task, k, components, history=""):
     if r["next_tools"]:
         nxt = pd.DataFrame([{"Tool": n["tool_id"], "Score": n["score"], "Why": n["reason"]} for n in r["next_tools"]])
         return ranked, breakdown, status, gr.update(value=nxt, visible=True), ""
-    note = ("No next-tool suggestion for this task: suggestions come from tools that were used together "
-            "in logged runs, and this task's tools have little such history yet.")
-    return ranked, breakdown, status, gr.update(visible=False), note
+    return ranked, breakdown, status, gr.update(visible=False), ""
 
 
 with gr.Blocks(title="ToolScout") as demo:
@@ -80,15 +79,14 @@ with gr.Blocks(title="ToolScout") as demo:
             k = gr.Slider(1, 20, value=5, step=1, label="How many tools to return (k)")
     btn = gr.Button("Find tools", variant="primary", size="lg")
     with gr.Accordion("Pipeline components (untick to switch one off and compare)", open=True):
-        comps = gr.CheckboxGroup(CHOICES, value=COMPONENTS, show_label=False)
+        comps = gr.CheckboxGroup(CHOICES, value=SHOWN, show_label=False)
     status = gr.Markdown(elem_id="status")
     gr.Markdown("### Ranked tools")
     table = gr.Dataframe(wrap=True, interactive=False, elem_id="ranked")
     with gr.Accordion("Score breakdown per signal", open=False):
         breakdown = gr.Dataframe(wrap=True, interactive=False, elem_id="breakdown")
-    gr.Markdown("### Tools usually needed next")
-    nxt = gr.Dataframe(interactive=False, visible=False)
-    nxt_note = gr.Markdown()
+    nxt = gr.Dataframe(interactive=False, visible=False)   # next-tool suggestions: graph only, not shown
+    nxt_note = gr.Markdown(visible=False)
     outs = [table, breakdown, status, nxt, nxt_note]
     for trig in (btn.click, task.submit, comps.change):
         trig(run, [task, k, comps], outs)

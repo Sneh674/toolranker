@@ -30,7 +30,10 @@ K_FIRST = 100     # per retriever
 K_CANDIDATES = 50 # after RRF, fed to features / LambdaMART
 K_RERANK = 20     # cross-encoder only scores the top 20 (CPU latency)
 RRF_K = 60
-AGENT_K = 5       # number of tools an agent is given; R@AGENT_K / AllFound@AGENT_K are the headline metrics
+AGENT_K = 5
+# The co-usage graph is off in the final system: tested in isolation it added nothing over hybrid search on
+# LiveMCPBench (it holds no LiveMCPBench tools). TS_USE_GRAPH=1 turns it back on for experiments.
+USE_GRAPH = os.environ.get("TS_USE_GRAPH", "0") == "1"       # number of tools an agent is given; R@AGENT_K / AllFound@AGENT_K are the headline metrics
 
 # LambdaMART training: weight of candidates with no judgment ("unknown") vs judged pairs (1.0)
 UNKNOWN_WEIGHT = float(os.environ.get("TS_UNKNOWN_WEIGHT", "0.3"))

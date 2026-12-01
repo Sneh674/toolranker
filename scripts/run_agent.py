@@ -106,7 +106,7 @@ class ToolSets:
     def get(self, setting, task):
         if setting == "all":
             return self.all
-        ids = self.static if setting == "static" else [r["tool_id"] for r in self.ts.find_tools(task, k=self.a.k)["results"]]
+        ids = self.static if setting == "static" else [r["tool_id"] for r in self.ts.find_tools(task, k=self.a.k, disabled=frozenset(self.a.disable))["results"]]
         return schemas([self.by_id[t] for t in ids], compact=self.a.compact)
 
 
@@ -181,6 +181,7 @@ def main():
     ap.add_argument("--all-scope", default="livemcpbench", choices=["livemcpbench", "catalog"])
     ap.add_argument("--max-turns", type=int, default=6)
     ap.add_argument("--max-tokens", type=int, default=512)
+    ap.add_argument("--disable", nargs="*", default=[], help="ToolScout components to switch off, e.g. graph")
     ap.add_argument("--compact", action="store_true", help="short schemas (60-char descriptions + parameter names)")
     ap.add_argument("--dry-run", action="store_true", help="build tool sets and prompts, no LLM calls")
     ap.add_argument("--resume", action="store_true", help="skip tasks already in the trajectory file")

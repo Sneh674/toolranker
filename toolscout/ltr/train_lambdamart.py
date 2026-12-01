@@ -16,8 +16,9 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from .. import config
-from ..io import load_judgments, first_gold
+from ..io import load_judgments, first_gold, load_qrels
 from ..schemas import FEATURES
+GRAPH_FEATURES = ["pagerank", "cf_hist", "cousage_top1"]
 from ..eval.metrics import ndcg_at_k, recall_at_k
 from .features import feature_table, suffix
 
@@ -26,8 +27,8 @@ def groups(df):
     return df.groupby("qid", sort=False).size().tolist()
 
 
-def dev_scores(model, dev, qrels):
-    dev = dev.assign(pred=model.predict(dev[FEATURES]))
+def dev_scores(model, dev, qrels, feats=FEATURES):
+    dev = dev.assign(pred=model.predict(dev[feats]))
     nd, r5 = [], []
     for q, g in dev.groupby("qid"):
         ranked = g.sort_values("pred", ascending=False).tool_id.tolist()
@@ -43,6 +44,9 @@ def main():
     ap.add_argument("--history", default="none", choices=["none", "first_gold"])
     ap.add_argument("--unknown-weight", type=float, default=config.UNKNOWN_WEIGHT)
     ap.add_argument("--judged-only", action="store_true")
+    ap.add_argument("--no-graph", action="store_true", help="train on the search + reranker features only (no co-usage graph)")
+    ap.add_argument("--labels", default="judgments", choices=["judgments", "annotation"],
+                    help="with --reuse: relabel the saved feature tables from data/qrels.tsv (annotation) or keep them")
     ap.add_argument("--tag", default="", help="appended to the model name, e.g. _judgedonly (keeps other models)")
     ap.add_argument("--out-dir", default=str(config.RUNS), help="where feature_importance<suffix>.csv goes")
     a = ap.parse_args()
@@ -56,6 +60,12 @@ def main():
         ts = ToolScout(ltr=None)
         gp = GraphProvider(a.graph)
         tr, dv = feature_table(ts, "train", gp, a.history), feature_table(ts, "dev", gp, a.history)
+    if a.reuse and a.labels == "annotation":      # labels from the annotation qrels only (no LLM grades)
+        ann = load_qrels(config.QRELS)
+        for df in (tr, dv):
+            df["label"] = [ann.get(q, {}).get(t, 0) for q, t in zip(df.qid, df.tool_id)]
+            df["judged"] = [int(t in ann.get(q, {})) for q, t in zip(df.qid, df.tool_id)]
+    feats = [f for f in FEATURES if not (a.no_graph and f in GRAPH_FEATURES)]
     if a.judged_only:
         tr = tr[tr.judged == 1]
     # drop queries without label variety: they carry no ranking signal
@@ -76,8 +86,8 @@ def main():
     for nl, lr, ne in itertools.product(*grid.values()):
         m = lgb.LGBMRanker(objective="lambdarank", num_leaves=nl, learning_rate=lr, n_estimators=ne,
                            min_child_samples=5, verbose=-1)
-        m.fit(tr[FEATURES], tr.label, group=groups(tr), sample_weight=w)
-        nd, r5 = dev_scores(m, dv, qrels)
+        m.fit(tr[feats], tr.label, group=groups(tr), sample_weight=w)
+        nd, r5 = dev_scores(m, dv, qrels, feats)
         print(f"num_leaves={nl:<3} lr={lr:<5} trees={ne:<4} dev nDCG@10={nd:.4f} R@{config.AGENT_K}={r5:.4f}")
         if nd > best[0]:
             best = (nd, r5, m, dict(num_leaves=nl, learning_rate=lr, n_estimators=ne))
@@ -88,13 +98,13 @@ def main():
     if sfx == "" and mp.exists() and not bak.exists():
         shutil.copy(mp, bak)                            # keep the model behind the old runs/ numbers
     m.booster_.save_model(str(mp))
-    json.dump(FEATURES, open(config.MODELS / f"features{sfx}.json", "w"))
-    imp = pd.Series(m.booster_.feature_importance("gain"), index=FEATURES).sort_values(ascending=False)
+    json.dump(feats, open(config.MODELS / f"features{sfx}.json", "w"))
+    imp = pd.Series(m.booster_.feature_importance("gain"), index=feats).sort_values(ascending=False)
     from pathlib import Path
     Path(a.out_dir).mkdir(parents=True, exist_ok=True)
     imp.to_csv(Path(a.out_dir) / f"feature_importance{sfx}.csv")
     json.dump({**params, "dev_nDCG@10": nd, f"dev_R@{config.AGENT_K}": r5, "graph": a.graph,
-               "history": a.history, "unknown_weight": a.unknown_weight, "judged_only": a.judged_only},
+               "history": a.history, "unknown_weight": a.unknown_weight, "judged_only": a.judged_only, "no_graph": a.no_graph, "features": feats},
               open(config.MODELS / f"lambdamart{sfx}.json", "w"), indent=1)
     print(f"\nbest {params} dev nDCG@10={nd:.4f} R@{config.AGENT_K}={r5:.4f} -> {mp.name}\n"
           f"feature importance (gain):\n{imp.round(1)}")
