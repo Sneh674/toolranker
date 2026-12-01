@@ -14,7 +14,7 @@ MOCK = {"results": [{"tool_id": "gmail.send_email", "name": "send_email", "serve
         "next_tools": [{"tool_id": "contacts.contacts_lookup", "score": 0.8, "reason": "often used with gmail.send_email"}],
         "latency_ms": 12.0}
 
-# Pre-tested demo tasks (held-out LiveMCPBench test tasks; the right tools land in the top 5)
+# Pre-tested demo tasks (held-out LiveMCPBench test tasks); kept for reference, not shown in the UI
 EXAMPLES = [
     ["Get deepwiki for vercel/ai and convert its structure to mindmap", "", 5],
     ["What files are in my /root/music folder?", "", 5],
@@ -34,6 +34,7 @@ CSS = """
 #task textarea {font-size: 1.2rem !important;}
 #status {font-size: 1.05rem;}
 #ranked table, #breakdown table {font-size: 1.0rem;}
+footer {display: none !important;}
 """
 
 
@@ -73,13 +74,12 @@ with gr.Blocks(title="ToolScout") as demo:
     gr.Markdown("# ToolScout\nFind the right tools for an AI agent's task, from a large catalog of MCP tools and APIs.",
                 elem_id="title")
     with gr.Row(equal_height=True):
-        task = gr.Textbox(label="Task", value=EXAMPLES[0][0], lines=2, scale=5, elem_id="task",
+        task = gr.Textbox(label="Task", value="", lines=2, scale=5, elem_id="task",
                           placeholder="Describe what the agent should do…")
         with gr.Column(scale=2, min_width=280):
             hist = gr.Textbox(label="Tools already called (optional, comma-separated)")
             k = gr.Slider(1, 20, value=5, step=1, label="How many tools to return (k)")
     btn = gr.Button("Find tools", variant="primary", size="lg")
-    gr.Examples(EXAMPLES, [task, hist, k], label="Demo tasks (click to load)")
     with gr.Accordion("Pipeline components (untick to switch one off and compare)", open=True):
         comps = gr.CheckboxGroup(CHOICES, value=COMPONENTS, show_label=False)
     status = gr.Markdown(elem_id="status")
