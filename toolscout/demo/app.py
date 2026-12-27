@@ -3,6 +3,7 @@
 python -m toolscout.demo.app           (then open http://127.0.0.1:7860; TS_DEMO_PORT changes the port)
 TS_MOCK_API=1 python -m toolscout.demo.app   # UI against the fixed mock response
 """
+import inspect
 import os
 import gradio as gr
 import pandas as pd
@@ -38,6 +39,12 @@ CSS = """
 footer {display: none !important;}
 """
 
+STYLE = {"theme": gr.themes.Soft(primary_hue="indigo", text_size="lg"), "css": CSS}
+if {"theme", "css"}.issubset(inspect.signature(gr.Blocks.launch).parameters):
+    BLOCKS_STYLE, LAUNCH_STYLE = {}, STYLE
+else:
+    BLOCKS_STYLE, LAUNCH_STYLE = STYLE, {}
+
 
 # signal columns shown next to the final score (the features LambdaMART combines)
 SIGNALS = {"bm25": "BM25", "bm25_enriched": "BM25 (enriched)", "dense": "Dense", "dense_enriched": "Dense (enriched)",
@@ -69,7 +76,7 @@ def run(task, k, components, history=""):
     return ranked, status
 
 
-with gr.Blocks(title="ToolScout") as demo:
+with gr.Blocks(title="ToolScout", **BLOCKS_STYLE) as demo:
     gr.Markdown("# ToolScout\nFind the right tools for an AI agent's task, from a large catalog of MCP tools and APIs.",
                 elem_id="title")
     if os.environ.get("TS_DEMO_MODE") == "lightweight":
@@ -95,4 +102,4 @@ if __name__ == "__main__":
         get_toolscout()            # load models before the first click (warm-up)
     demo.launch(server_name=os.environ.get("TS_DEMO_HOST", "127.0.0.1"),
                 server_port=int(os.environ.get("PORT", os.environ.get("TS_DEMO_PORT", 7860))),
-                theme=gr.themes.Soft(primary_hue="indigo", text_size="lg"), css=CSS)
+                **LAUNCH_STYLE)
