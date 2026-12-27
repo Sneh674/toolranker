@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: toolscout-demo
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-space.txt
+    startCommand: python -m toolscout.demo.app
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: TS_DATASET
+        value: mock
+      - key: TS_ENCODER
+        value: tfidf
+      - key: TS_RERANKER
+        value: none
+      - key: TS_DEMO_HOST
+        value: 0.0.0.0
+      - key: TS_DEMO_MODE
+        value: lightweight

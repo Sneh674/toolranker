@@ -118,3 +118,17 @@ Note: "next tools" come only from co-occurrence in the training queries. There a
     Look up the task text in `data/queries.jsonl` by `qid`. You need 3 queries: one where the cross-encoder fixes a look-alike tool, one with `history` that shows next tools, and one where a toggle changes the result. Test each one in the demo.
 4. **Fallback video:** start `python -m toolscout.demo.app`, record the 3 queries (about 3 minutes) with the Windows Snipping Tool or OBS, and save the video outside git (shared drive).
 5. **Offline check:** run the demo once with Wi-Fi turned off. The models must already be in the Hugging Face cache.
+
+## Deploy a public demo (free Render service)
+
+The Gradio app needs a Python web service, not a static-site host. This repo includes a Render Blueprint and a
+small dependency set for a lightweight preview. It uses the mock catalog and TF-IDF retrieval, not the full
+downloaded embedding/reranker models or live MCP servers.
+
+1. Push this project to a **private GitHub repository** if you do not want its source and datasets to be public.
+2. In Render, choose **New > Blueprint**, connect that repo, and deploy the `toolscout-demo` service from `render.yaml`.
+   The site itself will be public at its `onrender.com` URL.
+3. Render's free web service sleeps after 15 minutes without traffic; waking it can take about a minute. Free
+   instances also have limited monthly hours, so this is suitable for a preview rather than production.
+
+See [Render's free-service limits](https://render.com/docs/free) for current details.
